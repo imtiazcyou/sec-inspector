@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SecInspector — Website, Email &amp; Phishing Link Security Checker</title>
+  <meta name="description" content="Open-source defensive security suite: Phishing URL Inspector (BD + Global brands), Live DNS-over-HTTPS SPF/DMARC/DKIM/CAA Auditor, and Privacy-Safe HIBP k-Anonymity Password Checker." />
+  <meta property="og:title" content="SecInspector — Website, Email & Phishing Link Security Checker" />
+  <meta property="og:description" content="100% browser-side, zero API keys. Inspect phishing links, audit live SPF/DMARC/DKIM/CAA/DNSSEC records, and check password breaches privately via k-anonymity." />
+  <meta property="og:image" content="https://imtiazcyou.github.io/sec-inspector/assets/banner.png" />
+  <meta name="theme-color" content="#0D1110" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="top-accent" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="shield-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+            <path d="M14 2L25 6.2L23.2 17.8L14 26L4.8 17.8L3 6.2L14 2Z" fill="#103E2F" stroke="#10B981" stroke-width="1.8" />
+            <path d="M9.5 14L12.6 17.2L18.8 10.8" stroke="#10B981" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">SecInspector</h1>
+          <p class="brand-sub" data-i18n="brandSub">Website, Email &amp; Phishing Security Checker</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="lang-toggle" role="group" aria-label="Language switcher">
+          <button id="lang-en" class="lang-btn active" type="button" data-lang="en">EN</button>
+          <button id="lang-bn" class="lang-btn" type="button" data-lang="bn">বাংলা</button>
+        </div>
+        <a class="repo-link" href="https://github.com/imtiazcyou/sec-inspector" target="_blank" rel="noopener noreferrer">
+          GitHub ↗
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="ethical-banner" role="note">
+      <span class="ethical-badge" data-i18n="ethicalBadge">ETHICAL &amp; DEFENSIVE USE</span>
+      <p data-i18n="ethicalText">
+        Read-only defensive security &amp; awareness tool. Inspects URL structure locally, queries public DNS-over-HTTPS records, and uses k-anonymity SHA-1 prefixes for password breach checks. Never probes private systems without authorization.
+      </p>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Security Inspection Modules">
+      <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-url" id="tab-url" data-tab="url">
+        <span class="tab-num">01</span>
+        <span data-i18n="tabUrl">Phishing &amp; URL Inspector</span>
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-domain" id="tab-domain" data-tab="domain">
+        <span class="tab-num">02</span>
+        <span data-i18n="tabDomain">Live Domain &amp; Email Audit</span>
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-password" id="tab-password" data-tab="password">
+        <span class="tab-num">03</span>
+        <span data-i18n="tabPassword">Password &amp; Breach Check</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: PHISHING & URL INSPECTOR -->
+    <section id="panel-url" class="tab-panel active" role="tabpanel" aria-labelledby="tab-url">
+      <div class="card">
+        <div class="card-head">
+          <h2 data-i18n="urlHeading">Phishing &amp; Suspicious Link Inspector</h2>
+          <p class="muted" data-i18n="urlDesc">
+            Analyzes URL anatomy, Bangladesh &amp; global brand impersonation (bKash, Nagad, DBBL, NIDW, Daraz, Google, PayPal, Binance), homoglyphs, Punycode, raw IPs, '@' tricks, and high-risk TLDs offline in your browser.
+          </p>
+        </div>
+
+        <form id="url-form" class="input-row">
+          <input id="url-input" type="text" autocomplete="off" spellcheck="false" placeholder="https://login.bkash.com.evil.tk/verify-pin" />
+          <button type="submit" class="btn-primary" data-i18n="btnInspectUrl">Inspect Link</button>
+        </form>
+
+        <div class="examples">
+          <span class="examples-label" data-i18n="examplesLabel">Examples:</span>
+          <button type="button" class="chip" data-url-example="https://www.bkash.com/en/products-services">bKash (Safe)</button>
+          <button type="button" class="chip chip-danger" data-url-example="https://login.bkash.com.evil.tk/verify-pin">bKash Subdomain Phish</button>
+          <button type="button" class="chip chip-danger" data-url-example="http://nagad-bonus-claim.xyz/otp">Nagad Fake Bonus</button>
+          <button type="button" class="chip chip-danger" data-url-example="https://paypa1.com/signin">PayPal Lookalike</button>
+          <button type="button" class="chip chip-warn" data-url-example="https://bkash.com@192.168.1.50/login">@ IP Redirect Trick</button>
+        </div>
+      </div>
+
+      <div id="url-results" class="results-area" aria-live="polite"></div>
+    </section>
+
+    <!-- TAB 2: LIVE DOMAIN & EMAIL SECURITY -->
+    <section id="panel-domain" class="tab-panel" role="tabpanel" aria-labelledby="tab-domain">
+      <div class="card">
+        <div class="card-head">
+          <h2 data-i18n="domainHeading">Live Domain &amp; Email Security Auditor</h2>
+          <p class="muted" data-i18n="domainDesc">
+            Queries live public DNS-over-HTTPS (Cloudflare DoH with Google DoH fallback) directly from your browser. Audits SPF, DMARC, common DKIM selectors, CAA, DNSSEC, and generates copy-paste DNS fix records.
+          </p>
+        </div>
+
+        <form id="domain-form" class="input-row">
+          <input id="domain-input" type="text" autocomplete="off" spellcheck="false" placeholder="github.com" />
+          <button type="submit" id="domain-submit" class="btn-primary" data-i18n="btnAuditDomain">Run Live Audit</button>
+        </form>
+
+        <div class="examples">
+          <span class="examples-label" data-i18n="examplesLabel">Examples:</span>
+          <button type="button" class="chip" data-domain-example="google.com">google.com</button>
+          <button type="button" class="chip" data-domain-example="github.com">github.com</button>
+          <button type="button" class="chip" data-domain-example="imtiaz.cyou">imtiaz.cyou</button>
+          <button type="button" class="chip" data-domain-example="bkash.com">bkash.com</button>
+        </div>
+      </div>
+
+      <div id="domain-results" class="results-area" aria-live="polite"></div>
+    </section>
+
+    <!-- TAB 3: PASSWORD STRENGTH & HIBP K-ANONYMITY -->
+    <section id="panel-password" class="tab-panel" role="tabpanel" aria-labelledby="tab-password">
+      <div class="card">
+        <div class="card-head">
+          <h2 data-i18n="pwdHeading">Privacy-Safe Password Strength &amp; Breach Check</h2>
+          <p class="muted" data-i18n="pwdDesc">
+            Calculates offline entropy &amp; crack time locally. Breach checks use Have I Been Pwned k-anonymity: SHA-1 is computed inside your browser and ONLY the first 5 hex characters are sent. Your password never leaves your device.
+          </p>
+        </div>
+
+        <form id="pwd-form" class="input-row">
+          <div class="pwd-wrap">
+            <input id="pwd-input" type="password" autocomplete="off" spellcheck="false" placeholder="Enter a password to audit locally..." />
+            <button type="button" id="pwd-toggle" class="btn-ghost" aria-label="Show or hide password">Show</button>
+          </div>
+          <button type="submit" id="pwd-submit" class="btn-primary" data-i18n="btnCheckPwd">Analyze</button>
+        </form>
+
+        <div class="pwd-options">
+          <label class="checkbox-label">
+            <input type="checkbox" id="pwd-hibp-check" checked />
+            <span data-i18n="pwdHibpToggle">Check Have I Been Pwned breach database (k-anonymity SHA-1 prefix only)</span>
+          </label>
+          <div class="examples">
+            <span class="examples-label" data-i18n="pwdTrySample">Demo test:</span>
+            <button type="button" class="chip chip-danger" data-pwd-example="password123">Weak / Breached</button>
+            <button type="button" class="chip" data-pwd-example="T!ger#92mK$vP8qL@4zW">Strong Random</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pwd-results" class="results-area" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>MD IMTIAZ</strong> · <span class="muted">Build Smart. Stay Secure. Think Ahead. Keep Innovating.</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/imtiazcyou/sec-inspector" target="_blank" rel="noopener noreferrer">Source (MIT)</a>
+        <span>·</span>
+        <a href="https://github.com/imtiazcyou" target="_blank" rel="noopener noreferrer">@imtiazcyou</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

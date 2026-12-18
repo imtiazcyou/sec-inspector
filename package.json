@@ -1,0 +1,37 @@
+{
+  "name": "sec-inspector",
+  "version": "1.0.0",
+  "description": "Open-source Website, Email (SPF/DMARC/DKIM/CAA/DNSSEC), Phishing URL & Privacy-Safe Password Security Inspector.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./url": "./src/url-inspector.mjs",
+    "./domain": "./src/domain-audit.mjs",
+    "./password": "./src/password-audit.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/sec-inspector.test.mjs",
+    "verify:live": "node test/live-verify.mjs",
+    "sync:docs": "mkdir -p docs/lib docs/assets && cp src/*.mjs docs/lib/ && cp assets/banner.png docs/assets/banner.png"
+  },
+  "keywords": [
+    "cybersecurity",
+    "phishing-detection",
+    "spf",
+    "dmarc",
+    "dkim",
+    "dns-over-https",
+    "hibp",
+    "k-anonymity",
+    "security-tools",
+    "bangladesh"
+  ],
+  "author": "Md Imtiaz <https://github.com/imtiazcyou>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/imtiazcyou/sec-inspector.git"
+  },
+  "homepage": "https://imtiazcyou.github.io/sec-inspector/"
+}
