@@ -1,12 +1,13 @@
 {
   "name": "sec-inspector",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Open-source Website, Email (SPF/DMARC/DKIM/CAA/DNSSEC), Phishing URL & Privacy-Safe Password Security Inspector.",
   "type": "module",
   "main": "./src/index.mjs",
   "exports": {
     ".": "./src/index.mjs",
     "./url": "./src/url-inspector.mjs",
+    "./punycode": "./src/punycode.mjs",
     "./domain": "./src/domain-audit.mjs",
     "./password": "./src/password-audit.mjs"
   },
