@@ -4,11 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SecInspector — Website, Email &amp; Phishing Link Security Checker</title>
-  <meta name="description" content="Open-source defensive security suite: Phishing URL Inspector (BD + Global brands), Live DNS-over-HTTPS SPF/DMARC/DKIM/CAA Auditor, and Privacy-Safe HIBP k-Anonymity Password Checker." />
+  <meta name="description" content="Open-source defensive security suite: Phishing URL & IDN Homograph Inspector (BD + Global brands), Live DNS-over-HTTPS SPF/DMARC/DKIM/CAA Auditor, and Privacy-Safe HIBP k-Anonymity Password Checker." />
   <meta property="og:title" content="SecInspector — Website, Email & Phishing Link Security Checker" />
-  <meta property="og:description" content="100% browser-side, zero API keys. Inspect phishing links, audit live SPF/DMARC/DKIM/CAA/DNSSEC records, and check password breaches privately via k-anonymity." />
+  <meta property="og:description" content="100% browser-side, zero API keys. Detect Cyrillic/IDN homograph phishing links, audit live SPF/DMARC/DKIM/CAA/DNSSEC records, and check password breaches privately via k-anonymity." />
   <meta property="og:image" content="https://imtiazcyou.github.io/sec-inspector/assets/banner.png" />
   <meta name="theme-color" content="#0D1110" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M14 2L25 6.2L23.2 17.8L14 26L4.8 17.8L3 6.2L14 2Z' fill='%23103E2F' stroke='%2310B981' stroke-width='2'/%3E%3Cpath d='M9.5 14L12.6 17.2L18.8 10.8' fill='none' stroke='%2310B981' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -48,7 +49,7 @@
     <section class="ethical-banner" role="note">
       <span class="ethical-badge" data-i18n="ethicalBadge">ETHICAL &amp; DEFENSIVE USE</span>
       <p data-i18n="ethicalText">
-        Read-only defensive security &amp; awareness tool. Inspects URL structure locally, queries public DNS-over-HTTPS records, and uses k-anonymity SHA-1 prefixes for password breach checks. Never probes private systems without authorization.
+        Read-only defensive security &amp; awareness tool. URL inspection runs 100% offline in your browser (never fetches or visits suspicious links), domain audits query public DNS-over-HTTPS, and password checks use k-anonymity SHA-1 prefixes.
       </p>
     </section>
 
@@ -73,22 +74,23 @@
         <div class="card-head">
           <h2 data-i18n="urlHeading">Phishing &amp; Suspicious Link Inspector</h2>
           <p class="muted" data-i18n="urlDesc">
-            Analyzes URL anatomy, Bangladesh &amp; global brand impersonation (bKash, Nagad, DBBL, NIDW, Daraz, Google, PayPal, Binance), homoglyphs, Punycode, raw IPs, '@' tricks, and high-risk TLDs offline in your browser.
+            Runs 100% offline in your browser without visiting the URL. Detects Bangladesh &amp; global brand impersonation, true Cyrillic/Greek IDN homographs, mixed scripts, Punycode, open redirects, raw IPs, and '@' tricks.
           </p>
         </div>
 
         <form id="url-form" class="input-row">
+          <label for="url-input" class="sr-only">URL to inspect</label>
           <input id="url-input" type="text" autocomplete="off" spellcheck="false" placeholder="https://login.bkash.com.evil.tk/verify-pin" />
           <button type="submit" class="btn-primary" data-i18n="btnInspectUrl">Inspect Link</button>
         </form>
 
         <div class="examples">
           <span class="examples-label" data-i18n="examplesLabel">Examples:</span>
-          <button type="button" class="chip" data-url-example="https://www.bkash.com/en/products-services">bKash (Safe)</button>
-          <button type="button" class="chip chip-danger" data-url-example="https://login.bkash.com.evil.tk/verify-pin">bKash Subdomain Phish</button>
-          <button type="button" class="chip chip-danger" data-url-example="http://nagad-bonus-claim.xyz/otp">Nagad Fake Bonus</button>
-          <button type="button" class="chip chip-danger" data-url-example="https://paypa1.com/signin">PayPal Lookalike</button>
-          <button type="button" class="chip chip-warn" data-url-example="https://bkash.com@192.168.1.50/login">@ IP Redirect Trick</button>
+          <button type="button" class="chip" data-url-example="https://www.bkash.com/en/products-services" data-i18n="exBkashSafe">bKash (Official)</button>
+          <button type="button" class="chip chip-danger" data-url-example="https://login.bkash.com.evil.tk/verify-pin" data-i18n="exBkashPhish">bKash Subdomain Phish</button>
+          <button type="button" class="chip chip-danger" data-url-example="http://nagad-bonus-claim.xyz/otp" data-i18n="exNagadPhish">Nagad Fake Bonus</button>
+          <button type="button" class="chip chip-danger" data-url-example="https://paypa1.com/signin" data-i18n="exPaypalTypo">PayPal Lookalike</button>
+          <button type="button" class="chip chip-danger" data-url-example="https://pаypal.com/login" data-i18n="exHomograph">Homograph Attack (pаypal.com)</button>
         </div>
       </div>
 
@@ -106,6 +108,7 @@
         </div>
 
         <form id="domain-form" class="input-row">
+          <label for="domain-input" class="sr-only">Domain name to audit</label>
           <input id="domain-input" type="text" autocomplete="off" spellcheck="false" placeholder="github.com" />
           <button type="submit" id="domain-submit" class="btn-primary" data-i18n="btnAuditDomain">Run Live Audit</button>
         </form>
@@ -134,6 +137,7 @@
 
         <form id="pwd-form" class="input-row">
           <div class="pwd-wrap">
+            <label for="pwd-input" class="sr-only">Password to analyze</label>
             <input id="pwd-input" type="password" autocomplete="off" spellcheck="false" placeholder="Enter a password to audit locally..." />
             <button type="button" id="pwd-toggle" class="btn-ghost" aria-label="Show or hide password">Show</button>
           </div>
@@ -147,8 +151,8 @@
           </label>
           <div class="examples">
             <span class="examples-label" data-i18n="pwdTrySample">Demo test:</span>
-            <button type="button" class="chip chip-danger" data-pwd-example="password123">Weak / Breached</button>
-            <button type="button" class="chip" data-pwd-example="T!ger#92mK$vP8qL@4zW">Strong Random</button>
+            <button type="button" class="chip chip-danger" data-pwd-example="password123" data-i18n="exPwdWeak">Weak / Breached</button>
+            <button type="button" class="chip" data-pwd-example="T!ger#92mK$vP8qL@4zW" data-i18n="exPwdStrong">Strong Random</button>
           </div>
         </div>
       </div>
@@ -164,6 +168,8 @@
       </div>
       <div class="footer-links">
         <a href="https://github.com/imtiazcyou/sec-inspector" target="_blank" rel="noopener noreferrer">Source (MIT)</a>
+        <span>·</span>
+        <a href="https://imtiaz.cyou" target="_blank" rel="noopener noreferrer">imtiaz.cyou</a>
         <span>·</span>
         <a href="https://github.com/imtiazcyou" target="_blank" rel="noopener noreferrer">@imtiazcyou</a>
       </div>

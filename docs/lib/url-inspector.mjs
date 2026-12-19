@@ -1,8 +1,15 @@
 /**
  * SecInspector — Phishing & Suspicious URL Inspector
- * Offline heuristic + brand lookalike engine (Bangladesh + Global targets).
+ * Offline heuristic, RFC 3492 Punycode homograph & brand lookalike engine (Bangladesh + Global targets).
+ * 100% local/offline — never fetches or visits suspicious URLs.
  * Defensive security & awareness tool only.
  */
+
+import {
+  decodeHostname,
+  buildSkeleton,
+  analyzeHostnameScripts
+} from "./punycode.mjs";
 
 const MULTI_PART_SUFFIXES = new Set([
   "com.bd", "gov.bd", "org.bd", "edu.bd", "net.bd", "ac.bd", "mil.bd", "info.bd",
@@ -10,31 +17,42 @@ const MULTI_PART_SUFFIXES = new Set([
   "co.in", "net.in", "org.in", "gov.in", "com.sg", "com.my", "com.pk", "co.jp", "com.br"
 ]);
 
+/**
+ * Verified official-domains registry (Bangladesh + Global).
+ * Each entry has an explicit allowlist of verified official domains.
+ */
 export const PROTECTED_BRANDS = [
-  // Bangladesh targets
-  { name: "bKash", domain: "bkash.com", region: "BD", keywords: ["bkash"] },
-  { name: "Nagad", domain: "nagad.com.bd", region: "BD", keywords: ["nagad"] },
-  { name: "Dutch-Bangla Bank", domain: "dutchbanglabank.com", region: "BD", keywords: ["dutchbangla", "dutchbanglabank", "dbbl"] },
-  { name: "Sonali Bank", domain: "sonalibank.com.bd", region: "BD", keywords: ["sonalibank"] },
-  { name: "BRAC Bank", domain: "bracbank.com", region: "BD", keywords: ["bracbank"] },
-  { name: "City Bank", domain: "citybankplc.com", region: "BD", keywords: ["citybank", "citybankplc", "thecitybank"] },
-  { name: "Bangladesh NID Wing", domain: "nidw.gov.bd", region: "BD", keywords: ["nidw", "nidbd", "bdnid"] },
-  { name: "Daraz Bangladesh", domain: "daraz.com.bd", region: "BD", keywords: ["daraz"] },
-  { name: "Islami Bank", domain: "islamibankbd.com", region: "BD", keywords: ["islamibank", "islamibankbd"] },
-  { name: "Upay", domain: "upaybd.com", region: "BD", keywords: ["upaybd"] },
-  { name: "Pathao", domain: "pathao.com", region: "BD", keywords: ["pathao"] },
-  { name: "Grameenphone", domain: "grameenphone.com", region: "BD", keywords: ["grameenphone", "mygp"] },
-  // Global targets
-  { name: "Google", domain: "google.com", region: "Global", keywords: ["google", "gmail"] },
-  { name: "Facebook", domain: "facebook.com", region: "Global", keywords: ["facebook"] },
-  { name: "PayPal", domain: "paypal.com", region: "Global", keywords: ["paypal"] },
-  { name: "Binance", domain: "binance.com", region: "Global", keywords: ["binance"] },
-  { name: "GitHub", domain: "github.com", region: "Global", keywords: ["github"] },
-  { name: "Microsoft", domain: "microsoft.com", region: "Global", keywords: ["microsoft", "outlook", "office365", "onedrive"] },
-  { name: "Apple", domain: "apple.com", region: "Global", keywords: ["apple", "icloud"] },
-  { name: "Amazon", domain: "amazon.com", region: "Global", keywords: ["amazon"] },
-  { name: "WhatsApp", domain: "whatsapp.com", region: "Global", keywords: ["whatsapp"] },
-  { name: "Instagram", domain: "instagram.com", region: "Global", keywords: ["instagram"] }
+  // Bangladesh MFS, Banks, Govt, E-Commerce & Telecom
+  { name: "bKash", domain: "bkash.com", officialDomains: ["bkash.com"], region: "BD", keywords: ["bkash"] },
+  { name: "Nagad", domain: "nagad.com.bd", officialDomains: ["nagad.com.bd"], region: "BD", keywords: ["nagad"] },
+  { name: "Rocket (DBBL)", domain: "dutchbanglabank.com", officialDomains: ["dutchbanglabank.com"], region: "BD", keywords: ["dbblrocket", "rocketdbbl", "rocketbd"] },
+  { name: "Upay", domain: "upaybd.com", officialDomains: ["upaybd.com"], region: "BD", keywords: ["upaybd"] },
+  { name: "Dutch-Bangla Bank", domain: "dutchbanglabank.com", officialDomains: ["dutchbanglabank.com"], region: "BD", keywords: ["dutchbangla", "dutchbanglabank", "dbbl"] },
+  { name: "Sonali Bank", domain: "sonalibank.com.bd", officialDomains: ["sonalibank.com.bd"], region: "BD", keywords: ["sonalibank"] },
+  { name: "BRAC Bank", domain: "bracbank.com", officialDomains: ["bracbank.com"], region: "BD", keywords: ["bracbank"] },
+  { name: "City Bank", domain: "citybankplc.com", officialDomains: ["citybankplc.com", "thecitybank.com"], region: "BD", keywords: ["citybank", "citybankplc", "thecitybank"] },
+  { name: "Islami Bank", domain: "islamibankbd.com", officialDomains: ["islamibankbd.com"], region: "BD", keywords: ["islamibank", "islamibankbd"] },
+  { name: "Pubali Bank", domain: "pubalibangla.com", officialDomains: ["pubalibangla.com", "pubalibankbd.com"], region: "BD", keywords: ["pubalibank", "pubalibangla"] },
+  { name: "Eastern Bank", domain: "ebl.com.bd", officialDomains: ["ebl.com.bd"], region: "BD", keywords: ["easternbank", "eblbd"] },
+  { name: "Bangladesh NID Wing", domain: "nidw.gov.bd", officialDomains: ["nidw.gov.bd", "ecs.gov.bd"], region: "BD", keywords: ["nidw", "nidbd", "bdnid", "smartnid"] },
+  { name: "Daraz Bangladesh", domain: "daraz.com.bd", officialDomains: ["daraz.com.bd", "daraz.com"], region: "BD", keywords: ["daraz"] },
+  { name: "Pathao", domain: "pathao.com", officialDomains: ["pathao.com"], region: "BD", keywords: ["pathao"] },
+  { name: "Grameenphone", domain: "grameenphone.com", officialDomains: ["grameenphone.com"], region: "BD", keywords: ["grameenphone", "mygp"] },
+  { name: "Banglalink", domain: "banglalink.net", officialDomains: ["banglalink.net"], region: "BD", keywords: ["banglalink", "mybl"] },
+  { name: "Robi", domain: "robi.com.bd", officialDomains: ["robi.com.bd"], region: "BD", keywords: ["robibd", "myrobi"] },
+  // Global Platforms & Financial Services
+  { name: "Google", domain: "google.com", officialDomains: ["google.com", "google.com.bd", "gmail.com", "googleapis.com", "gstatic.com", "youtube.com"], region: "Global", keywords: ["google", "gmail"] },
+  { name: "Facebook", domain: "facebook.com", officialDomains: ["facebook.com", "fb.com", "messenger.com"], region: "Global", keywords: ["facebook"] },
+  { name: "Instagram", domain: "instagram.com", officialDomains: ["instagram.com"], region: "Global", keywords: ["instagram"] },
+  { name: "WhatsApp", domain: "whatsapp.com", officialDomains: ["whatsapp.com", "wa.me"], region: "Global", keywords: ["whatsapp"] },
+  { name: "PayPal", domain: "paypal.com", officialDomains: ["paypal.com", "paypal.me"], region: "Global", keywords: ["paypal"] },
+  { name: "Binance", domain: "binance.com", officialDomains: ["binance.com", "binance.us"], region: "Global", keywords: ["binance"] },
+  { name: "GitHub", domain: "github.com", officialDomains: ["github.com", "github.io", "githubusercontent.com"], region: "Global", keywords: ["github"] },
+  { name: "Microsoft", domain: "microsoft.com", officialDomains: ["microsoft.com", "live.com", "outlook.com", "office.com", "microsoftonline.com"], region: "Global", keywords: ["microsoft", "outlook", "office365", "onedrive"] },
+  { name: "Apple", domain: "apple.com", officialDomains: ["apple.com", "icloud.com"], region: "Global", keywords: ["apple", "icloud"] },
+  { name: "Amazon", domain: "amazon.com", officialDomains: ["amazon.com", "amazon.co.uk", "amazon.in"], region: "Global", keywords: ["amazon"] },
+  { name: "Netflix", domain: "netflix.com", officialDomains: ["netflix.com"], region: "Global", keywords: ["netflix"] },
+  { name: "Telegram", domain: "telegram.org", officialDomains: ["telegram.org", "t.me"], region: "Global", keywords: ["telegram"] }
 ];
 
 const URL_SHORTENERS = new Set([
@@ -42,40 +60,30 @@ const URL_SHORTENERS = new Set([
   "rebrand.ly", "goo.gl", "ow.ly", "tiny.cc", "bl.ink", "buff.ly", "s.id", "v.gd"
 ]);
 
-const HIGH_RISK_TLDS = new Set([
-  "tk", "ml", "ga", "cf", "gq", "xyz", "top", "click", "zip", "mov",
-  "cfd", "sbs", "work", "buzz", "loan", "quest", "icu", "rest", "cyou", "monster"
-]);
-
-// Note: some legitimate sites use .xyz or .cyou; this is a mild risk signal, never decisive alone.
 const HIGH_RISK_TLD_WEIGHTS = {
   tk: 22, ml: 22, ga: 22, cf: 22, gq: 22,
   zip: 22, mov: 20, click: 18, top: 18, cfd: 18, sbs: 18,
   xyz: 14, work: 14, buzz: 14, loan: 18, quest: 14, icu: 14, rest: 14, monster: 14
 };
 
-const SENSITIVE_KEYWORDS = [
+const SENSITIVE_KEYWORDS_EN = [
   "login", "signin", "sign-in", "verify", "verification", "account", "secure",
   "update", "confirm", "banking", "wallet", "otp", "pin", "kyc", "password",
   "suspend", "suspended", "urgent", "claim", "bonus", "prize", "reward", "gift", "unlock"
 ];
 
-const CONFUSABLE_MAP = {
-  "0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b", "$": "s", "@": "a",
-  // Cyrillic / Greek common homoglyphs
-  "\u0430": "a", "\u0435": "e", "\u043e": "o", "\u0440": "p", "\u0441": "c",
-  "\u0443": "y", "\u0445": "x", "\u0456": "i", "\u04cf": "l", "\u0455": "s",
-  "\u03b1": "a", "\u03bf": "o", "\u03c1": "p", "\u03b5": "e", "\u03b9": "i"
-};
+const SENSITIVE_KEYWORDS_BN = [
+  "লগইন", "ভেরিফাই", "পিন", "ওটিপি", "বোনাস", "পুরস্কার", "উপহার",
+  "একাউন্ট", "অ্যাকাউন্ট", "কেওয়াইসি", "জরুরি", "ফ্রি"
+];
+
+const OPEN_REDIRECT_PARAMS = new Set([
+  "url", "redirect", "redirect_uri", "redirect_url", "next", "return",
+  "return_to", "returnto", "goto", "target", "dest", "destination", "continue", "redir"
+]);
 
 export function normalizeConfusables(str) {
-  let out = str.toLowerCase();
-  out = out.replace(/rn/g, "m").replace(/vv/g, "w");
-  let mapped = "";
-  for (const ch of out) {
-    mapped += CONFUSABLE_MAP[ch] ?? ch;
-  }
-  return mapped;
+  return buildSkeleton(str, { includeDigitConfusables: true, includeLigatures: true });
 }
 
 export function levenshtein(a, b) {
@@ -106,7 +114,7 @@ function isIpv6(host) {
 }
 
 export function splitDomain(hostname) {
-  const clean = hostname.toLowerCase().replace(/\.$/, "");
+  const clean = String(hostname ?? "").toLowerCase().replace(/\.$/, "");
   if (isIpv4(clean) || isIpv6(clean) || !clean.includes(".")) {
     return { subdomain: "", registrableDomain: clean, sld: clean, tld: "" };
   }
@@ -124,24 +132,85 @@ export function splitDomain(hostname) {
   return { subdomain, registrableDomain, sld: parts[parts.length - 2], tld: parts[parts.length - 1] };
 }
 
-function detectBrandImpersonation(hostname, registrableDomain, subdomain, sld, pathAndQuery) {
-  // Exact official domain match -> safe
-  for (const brand of PROTECTED_BRANDS) {
-    if (registrableDomain === brand.domain) {
-      return { isOfficial: true, brand };
+function safeDecodeUri(str) {
+  try {
+    return decodeURIComponent(str);
+  } catch {
+    return str;
+  }
+}
+
+function detectBrandImpersonation({
+  unicodeHostname,
+  isPunycode,
+  registrableDomain,
+  subdomain,
+  sld,
+  decodedSplit,
+  pathQueryHash
+}) {
+  // 1. Exact verified official domain allowlist match (ASCII only)
+  if (!isPunycode) {
+    for (const brand of PROTECTED_BRANDS) {
+      if (brand.officialDomains.includes(registrableDomain)) {
+        return { isOfficial: true, brand };
+      }
     }
   }
 
-  const normHost = normalizeConfusables(hostname);
+  // 2. TRUE HOMOGRAPH DETECTION on decoded Unicode hostname
+  if (isPunycode) {
+    const uniSldSkeleton = buildSkeleton(decodedSplit.sld, { includeDigitConfusables: true, includeLigatures: true });
+    const uniDomainSkeleton = buildSkeleton(decodedSplit.registrableDomain, { includeDigitConfusables: true, includeLigatures: true });
+    const uniSubSkeleton = buildSkeleton(decodedSplit.subdomain, { includeDigitConfusables: true, includeLigatures: true });
+
+    for (const brand of PROTECTED_BRANDS) {
+      const officialSlds = new Set(brand.officialDomains.map((d) => splitDomain(d).sld));
+      const allTargets = new Set([...officialSlds, ...brand.keywords.filter((kw) => kw.length >= 4)]);
+
+      if (brand.officialDomains.includes(uniDomainSkeleton) || allTargets.has(uniSldSkeleton)) {
+        return {
+          isOfficial: false,
+          type: "homograph",
+          brand,
+          matchedToken: decodedSplit.registrableDomain
+        };
+      }
+
+      if (uniSubSkeleton && (brand.officialDomains.some((d) => uniSubSkeleton.includes(d)) ||
+          brand.keywords.some((kw) => kw.length >= 4 && uniSubSkeleton.includes(kw)))) {
+        return {
+          isOfficial: false,
+          type: "homograph-subdomain",
+          brand,
+          matchedToken: unicodeHostname
+        };
+      }
+
+      for (const kw of brand.keywords) {
+        if (kw.length >= 4 && uniSldSkeleton.includes(kw)) {
+          return {
+            isOfficial: false,
+            type: "homograph-combo",
+            brand,
+            matchedToken: decodedSplit.registrableDomain
+          };
+        }
+      }
+    }
+  }
+
+  // 3. ASCII & Normalized Skeleton checks
   const normSub = normalizeConfusables(subdomain);
   const normSld = normalizeConfusables(sld);
-  const normPath = normalizeConfusables(pathAndQuery);
+  const normPath = normalizeConfusables(pathQueryHash);
 
   for (const brand of PROTECTED_BRANDS) {
     const brandSld = splitDomain(brand.domain).sld;
 
-    // 1. Brand domain or brand keyword placed in subdomain (e.g. login.bkash.com.evil.tk)
-    if (normSub && (normSub.includes(brand.domain) || brand.keywords.some((kw) => kw.length >= 4 && normSub.includes(kw)))) {
+    // 3a. Brand domain or keyword placed in subdomain
+    if (normSub && (brand.officialDomains.some((d) => normSub.includes(d)) ||
+        brand.keywords.some((kw) => kw.length >= 4 && normSub.includes(kw)))) {
       return {
         isOfficial: false,
         type: "brand-in-subdomain",
@@ -150,19 +219,20 @@ function detectBrandImpersonation(hostname, registrableDomain, subdomain, sld, p
       };
     }
 
-    // 2. Brand keyword embedded in another registrable domain (e.g. bkash-verify.xyz, nagad-offer.top)
+    // 3b. Brand keyword embedded in another registrable domain or confusable lookalike
     for (const kw of brand.keywords) {
-      if (kw.length >= 4 && normSld.includes(kw) && registrableDomain !== brand.domain) {
+      if (kw.length >= 4 && normSld.includes(kw) && !brand.officialDomains.includes(registrableDomain)) {
+        const isExactSkeleton = normSld === kw;
         return {
           isOfficial: false,
-          type: "brand-combo-domain",
+          type: isExactSkeleton ? "lookalike-confusable" : "brand-combo-domain",
           brand,
           matchedToken: registrableDomain
         };
       }
     }
 
-    // 3. Typosquatting / Homoglyph lookalike against brand SLD
+    // 3c. Typosquatting / Levenshtein distance against brand SLD
     if (brandSld.length >= 4 && normSld.length >= 4) {
       const dist = levenshtein(normSld, brandSld);
       const maxDist = brandSld.length >= 7 ? 2 : 1;
@@ -175,7 +245,7 @@ function detectBrandImpersonation(hostname, registrableDomain, subdomain, sld, p
           matchedToken: registrableDomain
         };
       }
-      if (dist === 0 && registrableDomain !== brand.domain) {
+      if (dist === 0 && !brand.officialDomains.includes(registrableDomain)) {
         return {
           isOfficial: false,
           type: "homoglyph-or-tld-swap",
@@ -186,15 +256,16 @@ function detectBrandImpersonation(hostname, registrableDomain, subdomain, sld, p
       }
     }
 
-    // 4. Brand keyword in path on unrelated domain with login/verify lure
+    // 3d. Brand keyword in path, query, or fragment with login/sensitive lure
     if (brand.keywords.some((kw) => kw.length >= 5 && normPath.includes(kw))) {
-      const hasLure = SENSITIVE_KEYWORDS.some((w) => normPath.includes(w));
+      const hasLure = SENSITIVE_KEYWORDS_EN.some((w) => normPath.includes(w)) ||
+        SENSITIVE_KEYWORDS_BN.some((w) => pathQueryHash.includes(w));
       if (hasLure) {
         return {
           isOfficial: false,
           type: "brand-in-path-lure",
           brand,
-          matchedToken: pathAndQuery
+          matchedToken: pathQueryHash
         };
       }
     }
@@ -212,17 +283,17 @@ export function inspectUrl(rawInput) {
   const lowerRaw = raw.toLowerCase();
   const signals = [];
 
-  // Dangerous non-web schemes
-  if (/^(javascript|data|vbscript|file):/i.test(lowerRaw)) {
+  // Dangerous non-web schemes (javascript:, data:, vbscript:, blob:, file:)
+  if (/^(javascript|data|vbscript|blob|file):/i.test(lowerRaw)) {
     const scheme = lowerRaw.split(":")[0] + ":";
     signals.push({
       id: "dangerous-scheme",
       severity: "high",
       weight: 95,
-      titleEn: `Dangerous URI scheme (${scheme})`,
-      titleBn: `বিপজ্জনক URI স্কিম (${scheme})`,
-      detailEn: "This link executes script or embedded payload directly in the browser instead of opening a normal website.",
-      detailBn: "এই লিংকটি সাধারণ ওয়েবসাইট খোলার বদলে সরাসরি ব্রাউজারে কোড বা ডেটা চালাতে পারে।"
+      titleEn: "Dangerous URI scheme (" + scheme + ")",
+      titleBn: "বিপজ্জনক URI স্কিম (" + scheme + ")",
+      detailEn: "This link executes script, references local files, or embeds a payload directly instead of opening a standard web URL.",
+      detailBn: "এই লিংকটি সাধারণ ওয়েবসাইট খোলার বদলে সরাসরি ব্রাউজারে কোড বা এমবেডেড ডেটা চালাতে পারে।"
     });
     return {
       input: raw,
@@ -233,6 +304,10 @@ export function inspectUrl(rawInput) {
         protocol: scheme,
         userinfo: "",
         hostname: "",
+        unicodeHostname: "",
+        decodedHostname: "",
+        isPunycode: false,
+        mixedScript: false,
         port: "",
         subdomain: "",
         registrableDomain: "",
@@ -241,17 +316,24 @@ export function inspectUrl(rawInput) {
         queryParams: [],
         hash: ""
       },
+      characterAnalysis: [],
       impersonation: null,
       signals,
       advice: {
-        en: ["Do not open or paste this link into your browser address bar.", "Delete suspicious messages containing javascript: or data: links."],
-        bn: ["এই লিংকটি কখনো ব্রাউজারে খুলবেন না বা পেস্ট করবেন না।", "সন্দেহজনক মেসেজে javascript: বা data: লিংক থাকলে সাথে সাথে মুছে ফেলুন।"]
+        en: [
+          "Do not open or paste this link into your browser address bar.",
+          "Delete suspicious messages containing javascript:, data:, or blob: links."
+        ],
+        bn: [
+          "এই লিংকটি কখনো ব্রাউজারে খুলবেন না বা পেস্ট করবেন না।",
+          "সন্দেহজনক মেসেজে javascript:, data: বা blob: লিংক থাকলে সাথে সাথে মুছে ফেলুন।"
+        ]
       }
     };
   }
 
   const hasExplicitScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(raw);
-  const normalizedInput = hasExplicitScheme ? raw : `https://${raw}`;
+  const normalizedInput = hasExplicitScheme ? raw : "https://" + raw;
 
   let parsed;
   try {
@@ -261,15 +343,27 @@ export function inspectUrl(rawInput) {
   }
 
   const hostname = parsed.hostname.toLowerCase();
-  const userinfo = parsed.username ? (parsed.password ? `${parsed.username}:****` : parsed.username) : "";
-  const { subdomain, registrableDomain, sld, tld } = splitDomain(hostname);
+  const decoded = decodeHostname(hostname);
+  const unicodeHostname = decoded.unicodeHostname;
+  const isPunycode = decoded.isPunycode;
+  const scriptInfo = analyzeHostnameScripts(unicodeHostname);
+
+  const userinfo = parsed.username ? (parsed.password ? parsed.username + ":****" : parsed.username) : "";
+  const asciiSplit = splitDomain(hostname);
+  const decodedSplit = splitDomain(unicodeHostname);
+  const { subdomain, registrableDomain, sld, tld } = asciiSplit;
   const queryParams = Array.from(parsed.searchParams.entries());
-  const pathAndQuery = `${parsed.pathname}${parsed.search}`.toLowerCase();
+  const rawPathQueryHash = parsed.pathname + parsed.search + parsed.hash;
+  const decodedPathQueryHash = safeDecodeUri(rawPathQueryHash).toLowerCase();
 
   const anatomy = {
     protocol: parsed.protocol,
     userinfo,
     hostname,
+    unicodeHostname,
+    decodedHostname: unicodeHostname,
+    isPunycode,
+    mixedScript: scriptInfo.mixedScript,
     port: parsed.port || "",
     subdomain,
     registrableDomain,
@@ -280,22 +374,20 @@ export function inspectUrl(rawInput) {
   };
 
   // 1. Userinfo @ trick
-  if (parsed.username || parsed.password || raw.includes("@")) {
-    const beforePath = raw.replace(/^[a-zA-Z]+:\/\//, "").split(/[/?#]/)[0];
-    if (beforePath.includes("@")) {
-      signals.push({
-        id: "at-userinfo-trick",
-        severity: "high",
-        weight: 45,
-        titleEn: "Credential / '@' redirect trick detected",
-        titleBn: "'@' চিহ্ন ব্যবহার করে ডোমেইন লুকানোর কৌশল ধরা পড়েছে",
-        detailEn: `Browsers ignore everything before '@' as a username and actually navigate to '${hostname}'. Attackers use this to disguise phishing domains.`,
-        detailBn: `ব্রাউজার '@' চিহ্নের আগের অংশ উপেক্ষা করে আসলে '${hostname}' সাইটে নিয়ে যায়। ফিশিং লিংকে এটি খুব প্রচলিত কৌশল।`
-      });
-    }
+  const authorityPart = raw.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, "").split(/[/?#]/)[0];
+  if (parsed.username || parsed.password || authorityPart.includes("@") || /%40/i.test(authorityPart)) {
+    signals.push({
+      id: "at-userinfo-trick",
+      severity: "high",
+      weight: 45,
+      titleEn: "Credential / '@' redirect trick detected",
+      titleBn: "'@' চিহ্ন ব্যবহার করে ডোমেইন লুকানোর কৌশল ধরা পড়েছে",
+      detailEn: "Browsers treat everything before '@' as credentials and actually navigate to '" + unicodeHostname + "'. Attackers use this to disguise phishing domains.",
+      detailBn: "ব্রাউজার '@' চিহ্নের আগের অংশ উপেক্ষা করে আসলে '" + unicodeHostname + "' সাইটে নিয়ে যায়। ফিশিং লিংকে এটি খুব প্রচলিত কৌশল।"
+    });
   }
 
-  // 2. Raw IP host
+  // 2. Raw IPv4 / IPv6 host
   if (isIpv4(hostname) || isIpv6(hostname)) {
     signals.push({
       id: "raw-ip-host",
@@ -308,22 +400,44 @@ export function inspectUrl(rawInput) {
     });
   }
 
-  // 3. Punycode / IDN homograph
-  const hasNonAsciiHost = /[^\x00-\x7F]/.test(raw.replace(/^[a-zA-Z]+:\/\//, "").split(/[/?#]/)[0]);
-  if (hostname.includes("xn--") || hasNonAsciiHost) {
+  // 3. Punycode / IDN detection (cautious Medium signal alone)
+  if (isPunycode) {
     signals.push({
       id: "punycode-idn",
-      severity: "high",
-      weight: 35,
-      titleEn: "Punycode / Internationalized Domain Name (IDN) detected",
-      titleBn: "Punycode / ভিন্ন বর্ণমালার (IDN) ডোমেইন শনাক্ত হয়েছে",
-      detailEn: `Encoded hostname '${hostname}' may use lookalike Unicode characters (homograph attack) to mimic a trusted brand.`,
-      detailBn: `'${hostname}' ডোমেইনে দেখতে একই রকম ভিন্ন বর্ণমালার অক্ষর (homograph attack) ব্যবহার করে আসল ব্র্যান্ডের নকল করা হতে পারে।`
+      severity: "medium",
+      weight: 26,
+      titleEn: "Internationalized Domain Name / Punycode (" + hostname + " -> " + unicodeHostname + ")",
+      titleBn: "ভিন্ন বর্ণমালার ডোমেইন / Punycode (" + hostname + " -> " + unicodeHostname + ")",
+      detailEn: "Decoded Unicode hostname is '" + unicodeHostname + "'. While legitimate international domains exist, attackers frequently abuse IDN/Punycode for homograph spoofing.",
+      detailBn: "ডিকোড করা ইউনিকোড ডোমেইন হলো '" + unicodeHostname + "'। বৈধ আন্তর্জাতিক ডোমেইন থাকলেও হ্যাকাররা অনেক সময় দেখতে একই রকম অক্ষর দিয়ে নকল ডোমেইন বানায়।"
     });
   }
 
-  // 4. Brand Impersonation / Typosquatting
-  const brandResult = detectBrandImpersonation(hostname, registrableDomain, subdomain, sld, pathAndQuery);
+  // 4. Mixed-script detection in any single label
+  if (scriptInfo.mixedScript) {
+    const descEn = scriptInfo.mixedScriptLabels.map((m) => "'" + m.label + "' mixes " + m.scripts.join(" + ")).join("; ");
+    signals.push({
+      id: "mixed-script-label",
+      severity: "high",
+      weight: 35,
+      titleEn: "Mixed Unicode scripts in domain label (" + descEn + ")",
+      titleBn: "একই ডোমেইন লেবেলে মিশ্র বর্ণমালা শনাক্ত হয়েছে (" + descEn + ")",
+      detailEn: "Combining Latin with Cyrillic, Greek, or Armenian characters in the same label is a strong indicator of an IDN homograph phishing attack.",
+      detailBn: "একই ডোমেইনে ল্যাটিন ও সিরিলিক/গ্রিক অক্ষর একসাথে ব্যবহার করা সাধারণত হোমোগ্রাফ ফিশিং আক্রমণের স্পষ্ট লক্ষণ।"
+    });
+  }
+
+  // 5. Brand Impersonation / Homograph / Typosquatting
+  const brandResult = detectBrandImpersonation({
+    unicodeHostname,
+    isPunycode,
+    registrableDomain,
+    subdomain,
+    sld,
+    decodedSplit,
+    pathQueryHash: decodedPathQueryHash
+  });
+
   let impersonation = null;
 
   if (brandResult && !brandResult.isOfficial) {
@@ -333,64 +447,128 @@ export function inspectUrl(rawInput) {
       region: brandResult.brand.region,
       type: brandResult.type
     };
+    const isHomograph = brandResult.type.includes("homograph");
     const weightMap = {
+      "homograph": 65,
+      "homograph-subdomain": 65,
+      "homograph-combo": 65,
       "brand-in-subdomain": 55,
+      "lookalike-confusable": 55,
       "brand-combo-domain": 50,
       "homoglyph-or-tld-swap": 55,
       "typosquatting": 48,
-      "brand-in-path-lure": 32
+      "brand-in-path-lure": 35
     };
     const weight = weightMap[brandResult.type] ?? 45;
     signals.push({
-      id: `brand-${brandResult.type}`,
+      id: "brand-" + brandResult.type,
       severity: "high",
       weight,
-      titleEn: `Possible ${brandResult.brand.name} impersonation (${brandResult.type})`,
-      titleBn: `সম্ভাব্য ${brandResult.brand.name} নকল/ফিশিং ডোমেইন (${brandResult.type})`,
-      detailEn: `This link resembles ${brandResult.brand.name}, whose official domain is '${brandResult.brand.domain}', but actually points to '${registrableDomain}'.`,
-      detailBn: `এই লিংকটি ${brandResult.brand.name}-এর মতো দেখালেও আসল ডোমেইন '${brandResult.brand.domain}' নয়; এটি আসলে '${registrableDomain}' সাইটে নিয়ে যাচ্ছে।`
+      titleEn: isHomograph
+        ? "IDN Homograph impersonation of " + brandResult.brand.name + " (" + brandResult.type + ")"
+        : "Possible " + brandResult.brand.name + " impersonation (" + brandResult.type + ")",
+      titleBn: isHomograph
+        ? brandResult.brand.name + "-এর হোমোগ্রাফ ফিশিং নকল (" + brandResult.type + ")"
+        : "সম্ভাব্য " + brandResult.brand.name + " নকল/ফিশিং ডোমেইন (" + brandResult.type + ")",
+      detailEn: isHomograph
+        ? "Decoded domain '" + unicodeHostname + "' uses lookalike Unicode characters to visually mimic " + brandResult.brand.name + " (official: '" + brandResult.brand.domain + "'), while actually resolving to '" + hostname + "'."
+        : "This link resembles " + brandResult.brand.name + ", whose official domain is '" + brandResult.brand.domain + "', but actually points to '" + registrableDomain + "'.",
+      detailBn: isHomograph
+        ? "ডিকোড করা ডোমেইন '" + unicodeHostname + "' দেখতে হুবহু " + brandResult.brand.name + " (অফিসিয়াল: '" + brandResult.brand.domain + "')-এর মতো হলেও এতে ভিন্ন বর্ণমালার অক্ষর লুকানো আছে (আসল Punycode: '" + hostname + "')।"
+        : "এই লিংকটি " + brandResult.brand.name + "-এর মতো দেখালেও আসল ডোমেইন '" + brandResult.brand.domain + "' নয়; এটি আসলে '" + registrableDomain + "' সাইটে নিয়ে যাচ্ছে।"
     });
   } else if (brandResult && brandResult.isOfficial) {
     signals.push({
       id: "official-known-brand",
       severity: "info",
       weight: 0,
-      titleEn: `Matches official ${brandResult.brand.name} domain (${brandResult.brand.domain})`,
-      titleBn: `${brandResult.brand.name}-এর আসল ডোমেইনের (${brandResult.brand.domain}) সাথে মিলেছে`,
-      detailEn: "The registrable domain matches our verified official domain registry. Still verify HTTPS and page context before entering credentials.",
-      detailBn: "মূল ডোমেইনটি পরিচিত অফিসিয়াল ডোমেইনের সাথে মিলেছে। তবু পাসওয়ার্ড বা OTP দেওয়ার আগে HTTPS ও পেজের কনটেক্সট যাচাই করুন।"
+      titleEn: "Matches verified official " + brandResult.brand.name + " domain (" + registrableDomain + ")",
+      titleBn: brandResult.brand.name + "-এর যাচাইকৃত অফিসিয়াল ডোমেইনের (" + registrableDomain + ") সাথে মিলেছে",
+      detailEn: "The registrable domain matches our verified official allowlist. Still check HTTPS and page context before entering credentials.",
+      detailBn: "মূল ডোমেইনটি যাচাইকৃত অফিসিয়াল তালিকার সাথে মিলেছে। তবু পাসওয়ার্ড বা OTP দেওয়ার আগে HTTPS ও পেজের কনটেক্সট দেখে নিন।"
     });
   }
 
-  // 5. URL Shortener
+  // 6. URL Shortener
   if (URL_SHORTENERS.has(registrableDomain)) {
     signals.push({
       id: "url-shortener",
       severity: "medium",
       weight: 25,
-      titleEn: `URL shortener service (${registrableDomain})`,
-      titleBn: `শর্ট লিংক সার্ভিস (${registrableDomain})`,
-      detailEn: "Shortened links hide the real destination website. Expand and inspect the final URL before clicking.",
-      detailBn: "শর্ট লিংক আসল গন্তব্য লুকিয়ে রাখে। ক্লিক করার আগে আসল পূর্ণ লিংকটি যাচাই করুন।"
+      titleEn: "URL shortener service (" + registrableDomain + ")",
+      titleBn: "শর্ট লিংক সার্ভিস (" + registrableDomain + ")",
+      detailEn: "Shortened links hide the true destination website. Because SecInspector works 100% offline, it does not follow redirects — verify the final destination carefully.",
+      detailBn: "শর্ট লিংক আসল গন্তব্য লুকিয়ে রাখে। SecInspector সম্পূর্ণ অফলাইনে কাজ করে বলে রিডাইরেক্ট ফলো করে না — ক্লিক করার আগে সতর্ক থাকুন।"
     });
   }
 
-  // 6. High-risk / frequently abused TLD
+  // 7. High-risk / frequently abused TLD
   if (tld && HIGH_RISK_TLD_WEIGHTS[tld]) {
     signals.push({
       id: "high-risk-tld",
       severity: "medium",
       weight: HIGH_RISK_TLD_WEIGHTS[tld],
-      titleEn: `Frequently abused top-level domain (.${tld})`,
-      titleBn: `ফিশিংয়ে বেশি ব্যবহৃত TLD (.${tld})`,
-      detailEn: `The '.${tld}' extension is often used in disposable phishing campaigns because registration is free or very cheap.`,
-      detailBn: `'.${tld}' ডোমেইন এক্সটেনশন ফ্রি বা খুব সস্তা হওয়ায় ফিশিং ক্যাম্পেইনে তুলনামূলক বেশি ব্যবহৃত হয়।`
+      titleEn: "Frequently abused top-level domain (." + tld + ")",
+      titleBn: "ফিশিংয়ে বেশি ব্যবহৃত TLD (." + tld + ")",
+      detailEn: "The '." + tld + "' extension is often used in disposable phishing campaigns because registration is free or very cheap.",
+      detailBn: "'." + tld + "' ডোমেইন এক্সটেনশন ফ্রি বা খুব সস্তা হওয়ায় ফিশিং ক্যাম্পেইনে তুলনামূলক বেশি ব্যবহৃত হয়।"
     });
   }
 
-  // 7. Protocol check (HTTP)
-  const fullInspectText = `${hostname}${pathAndQuery}`;
-  const matchedKeywords = SENSITIVE_KEYWORDS.filter((kw) => fullInspectText.includes(kw));
+  // 8. Open-redirect query parameter pointing to an external domain
+  const openRedirectHits = [];
+  for (const [k, v] of queryParams) {
+    if (OPEN_REDIRECT_PARAMS.has(k.toLowerCase())) {
+      const val = v.trim();
+      if (/^(https?:\/\/|\/\/)/i.test(val)) {
+        try {
+          const targetUrl = new URL(val.startsWith("//") ? "https:" + val : val);
+          const targetReg = splitDomain(targetUrl.hostname).registrableDomain;
+          if (targetReg && targetReg !== registrableDomain) {
+            openRedirectHits.push(k + " -> " + targetReg);
+          }
+        } catch {
+          // ignore malformed param
+        }
+      }
+    }
+  }
+  if (openRedirectHits.length > 0) {
+    signals.push({
+      id: "open-redirect-param",
+      severity: "medium",
+      weight: 28,
+      titleEn: "External redirect parameter detected (" + openRedirectHits[0] + ")",
+      titleBn: "বাইরের ডোমেইনে রিডাইরেক্ট প্যারামিটার পাওয়া গেছে (" + openRedirectHits[0] + ")",
+      detailEn: "Query parameters redirecting to a different domain are often abused to bounce victims from a trusted site to a phishing page.",
+      detailBn: "লিংকের প্যারামিটারে অন্য ডোমেইনে রিডাইরেক্ট দেওয়া আছে, যা অনেক সময় ভুয়া সাইটে নিয়ে যেতে ব্যবহৃত হয়।"
+    });
+  }
+
+  // 9. Double-encoding or excessive percent-encoding
+  const pctMatches = raw.match(/%[0-9a-fA-F]{2}/g) || [];
+  const hasDoubleEncoding = /%25[0-9a-fA-F]{2}/i.test(raw);
+  if (hasDoubleEncoding || pctMatches.length >= 6) {
+    signals.push({
+      id: "excessive-percent-encoding",
+      severity: "medium",
+      weight: hasDoubleEncoding ? 22 : 14,
+      titleEn: hasDoubleEncoding
+        ? "Double URL percent-encoding (%25xx) detected"
+        : "Excessive URL percent-encoding (" + pctMatches.length + " encoded sequences)",
+      titleBn: hasDoubleEncoding
+        ? "ডাবল URL এনকোডিং (%25xx) শনাক্ত হয়েছে"
+        : "অতিরিক্ত URL এনকোডিং (" + pctMatches.length + "টি এনকোডেড অংশ)",
+      detailEn: "Obfuscating URLs with heavy or double percent-encoding is a common technique to evade basic inspection.",
+      detailBn: "অতিরিক্ত বা ডাবল এনকোডিং ব্যবহার করে অনেক সময় সন্দেহজনক লিংক লুকানোর চেষ্টা করা হয়।"
+    });
+  }
+
+  // 10. Protocol check (HTTP) & Sensitive Lure Keywords (English + Bangla)
+  const fullInspectText = hostname + decodedPathQueryHash;
+  const matchedEn = SENSITIVE_KEYWORDS_EN.filter((kw) => fullInspectText.includes(kw));
+  const matchedBn = SENSITIVE_KEYWORDS_BN.filter((kw) => decodedPathQueryHash.includes(kw));
+  const matchedKeywords = [...matchedEn, ...matchedBn];
 
   if (hasExplicitScheme && parsed.protocol === "http:") {
     const hasSensitive = matchedKeywords.length > 0;
@@ -405,55 +583,55 @@ export function inspectUrl(rawInput) {
     });
   }
 
-  // 8. Excessive subdomains
+  // 11. Excessive subdomains
   const subLabels = subdomain ? subdomain.split(".").filter(Boolean) : [];
   if (subLabels.length >= 3) {
     signals.push({
       id: "excessive-subdomains",
       severity: "medium",
       weight: 16,
-      titleEn: `Excessive subdomain depth (${subLabels.length} levels)`,
-      titleBn: `অতিরিক্ত সাবডোমেইন (${subLabels.length} স্তর)`,
+      titleEn: "Excessive subdomain depth (" + subLabels.length + " levels)",
+      titleBn: "অতিরিক্ত সাবডোমেইন (" + subLabels.length + " স্তর)",
       detailEn: "Deeply nested subdomains are frequently used to push the true domain out of view on mobile screens.",
       detailBn: "মোবাইল স্ক্রিনে আসল ডোমেইন আড়াল করার জন্য অনেকগুলো সাবডোমেইন ব্যবহার করা হয়।"
     });
   }
 
-  // 9. Non-standard port
+  // 12. Non-standard port
   if (parsed.port && !["80", "443"].includes(parsed.port)) {
     signals.push({
       id: "non-standard-port",
       severity: "medium",
       weight: 15,
-      titleEn: `Non-standard port (:${parsed.port})`,
-      titleBn: `অস্বাভাবিক পোর্ট নম্বর (:${parsed.port})`,
+      titleEn: "Non-standard port (:" + parsed.port + ")",
+      titleBn: "অস্বাভাবিক পোর্ট নম্বর (:" + parsed.port + ")",
       detailEn: "Public websites normally run on standard web ports (80/443). Unusual ports can indicate temporary or rogue servers.",
       detailBn: "সাধারণ পাবলিক ওয়েবসাইট ৮০/৪৪৩ পোর্টে চলে। অস্বাভাবিক পোর্ট অস্থায়ী বা সন্দেহজনক সার্ভারের ইঙ্গিত হতে পারে।"
     });
   }
 
-  // 10. Phishing lure keywords on non-official domain
+  // 13. Phishing lure keywords on non-official domain
   if (matchedKeywords.length > 0 && !(brandResult && brandResult.isOfficial)) {
     const lureWeight = matchedKeywords.length >= 2 ? 18 : 10;
     signals.push({
       id: "sensitive-lure-keywords",
       severity: matchedKeywords.length >= 2 ? "medium" : "low",
       weight: lureWeight,
-      titleEn: `Sensitive action keywords found (${matchedKeywords.slice(0, 4).join(", ")})`,
-      titleBn: `সংবেদনশীল শব্দ পাওয়া গেছে (${matchedKeywords.slice(0, 4).join(", ")})`,
-      detailEn: "Urgent login, OTP, verification, or bonus/claim words are common social-engineering triggers.",
-      detailBn: "লগইন, ভেরিফিকেশন, OTP বা বোনাস/ক্লেইম জাতীয় শব্দ ফিশিং ফাঁদে বেশি ব্যবহার হয়।"
+      titleEn: "Sensitive action keywords found (" + matchedKeywords.slice(0, 4).join(", ") + ")",
+      titleBn: "সংবেদনশীল শব্দ পাওয়া গেছে (" + matchedKeywords.slice(0, 4).join(", ") + ")",
+      detailEn: "Urgent login, OTP, verification, KYC, or bonus/claim words are common social-engineering triggers.",
+      detailBn: "লগইন, ভেরিফিকেশন, OTP, KYC বা বোনাস/ক্লেইম জাতীয় শব্দ ফিশিং ফাঁদে বেশি ব্যবহার হয়।"
     });
   }
 
-  // 11. Excess hyphens or very long URL
-  const hyphenCount = (sld.match(/-/g) || []).length;
+  // 14. Excess hyphens or very long URL
+  const hyphenCount = (decodedSplit.sld.match(/-/g) || []).length;
   if (hyphenCount >= 3 || raw.length > 130) {
     signals.push({
       id: "obfuscated-length-hyphens",
       severity: "low",
       weight: 10,
-      titleEn: "Unusually long URL or excessive hyphens in domain",
+      titleEn: "Unusually long URL or hyphen-stuffed domain",
       titleBn: "অস্বাভাবিক লম্বা লিংক বা ডোমেইনে অতিরিক্ত হাইফেন",
       detailEn: "Overly complex domains and long parameter strings are sometimes used to obscure malicious destinations.",
       detailBn: "অতিরিক্ত হাইফেন বা খুব লম্বা লিংক অনেক সময় আসল গন্তব্য আড়াল করতে ব্যবহার করা হয়।"
@@ -469,13 +647,13 @@ export function inspectUrl(rawInput) {
         en: [
           "Do NOT enter any password, bKash/Nagad PIN, OTP, or card details on this link.",
           impersonation
-            ? `Visit the official site directly by typing https://${impersonation.officialDomain} in your browser.`
+            ? "Visit the official site directly by typing https://" + impersonation.officialDomain + " in your browser."
             : "Verify the sender through an independent official channel before opening."
         ],
         bn: [
           "এই লিংকে কোনোভাবেই পাসওয়ার্ড, বিকাশ/নগদ পিন, OTP বা কার্ডের তথ্য দেবেন না।",
           impersonation
-            ? `অফিসিয়াল সাইটে যেতে ব্রাউজারে নিজে টাইপ করুন: https://${impersonation.officialDomain}`
+            ? "অফিসিয়াল সাইটে যেতে ব্রাউজারে নিজে টাইপ করুন: https://" + impersonation.officialDomain
             : "ক্লিক করার আগে ভিন্ন অফিসিয়াল মাধ্যমে প্রেরকের পরিচয় যাচাই করুন।"
         ]
       }
@@ -492,12 +670,12 @@ export function inspectUrl(rawInput) {
         }
       : {
           en: [
-            "No major structural phishing red flags detected in this URL.",
-            "Heuristic checks are not a guarantee — always verify page content and HTTPS before logging in."
+            "No major structural phishing red flags were found in this URL.",
+            "Offline heuristic checks cannot guarantee a site is safe — always verify HTTPS and page context before entering credentials."
           ],
           bn: [
             "এই লিংকের গঠনে বড় কোনো ফিশিং ঝুঁকি পাওয়া যায়নি।",
-            "তবে এটি শতভাগ গ্যারান্টি নয় — লগইন করার আগে সবসময় HTTPS ও পেজের কনটেক্সট দেখে নিন।"
+            "অফলাইন বিশ্লেষণ কখনো শতভাগ নিরাপত্তার গ্যারান্টি নয় — পাসওয়ার্ড বা তথ্য দেওয়ার আগে সবসময় HTTPS ও পেজের কনটেক্সট যাচাই করুন।"
           ]
         };
 
@@ -507,6 +685,7 @@ export function inspectUrl(rawInput) {
     score,
     verdict,
     anatomy,
+    characterAnalysis: scriptInfo.characterAnalysis,
     impersonation,
     signals,
     advice
