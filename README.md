@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./assets/banner.png" alt="SEC Inspector — Inspect. Detect. Protect." width="100%" />
+</p>
+
 # SEC Inspector
 
 > **Inspect. Detect. Protect.**  
