@@ -1,7 +1,7 @@
 {
   "name": "sec-inspector",
-  "version": "1.1.0",
-  "description": "Open-source Website, Email (SPF/DMARC/DKIM/CAA/DNSSEC), Phishing URL & Privacy-Safe Password Security Inspector.",
+  "version": "2.0.0",
+  "description": "SEC Inspector — Inspect. Detect. Protect. Open-source Phishing URL, IDN Homograph, QR, Email Header, Live DoH/RDAP/CT Domain & k-Anonymity Password Security Platform.",
   "type": "module",
   "main": "./src/index.mjs",
   "exports": {
@@ -9,26 +9,36 @@
     "./url": "./src/url-inspector.mjs",
     "./punycode": "./src/punycode.mjs",
     "./domain": "./src/domain-audit.mjs",
-    "./password": "./src/password-audit.mjs"
+    "./password": "./src/password-audit.mjs",
+    "./email-headers": "./src/email-headers.mjs",
+    "./intel": "./src/intel.mjs",
+    "./qr": "./src/qr-scanner.mjs",
+    "./report": "./src/report-export.mjs",
+    "./i18n": "./src/i18n/index.mjs"
   },
   "scripts": {
-    "test": "node --test test/sec-inspector.test.mjs",
+    "test": "node --test test/*.test.mjs",
     "verify:live": "node test/live-verify.mjs",
-    "sync:docs": "mkdir -p docs/lib docs/assets && cp src/*.mjs docs/lib/ && cp assets/banner.png docs/assets/banner.png"
+    "start:api": "node api/server.mjs",
+    "sync:docs": "mkdir -p docs/lib/i18n docs/assets extension/lib && cp src/*.mjs docs/lib/ && cp src/i18n/*.mjs docs/lib/i18n/ && cp src/punycode.mjs src/url-inspector.mjs extension/lib/ && cp assets/banner.png docs/assets/banner.png"
   },
   "keywords": [
     "cybersecurity",
     "phishing-detection",
+    "idn-homograph",
+    "email-header-analyzer",
     "spf",
     "dmarc",
     "dkim",
+    "rdap",
     "dns-over-https",
     "hibp",
     "k-anonymity",
+    "qr-security",
     "security-tools",
     "bangladesh"
   ],
-  "author": "Md Imtiaz <https://github.com/imtiazcyou>",
+  "author": "Md. Imtiaz <https://github.com/imtiazcyou>",
   "license": "MIT",
   "repository": {
     "type": "git",

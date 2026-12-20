@@ -1,0 +1,118 @@
+openapi: 3.0.3
+info:
+  title: SEC Inspector Developer API
+  version: 2.0.0
+  description: >
+    Open-source defensive security inspection API by Md. Imtiaz ("Inspect. Detect. Protect.").
+    Provides offline phishing/IDN URL inspection, live DoH domain/email auditing with SSRF guards,
+    RFC 5322 email header forensics, and offline password entropy analysis.
+  license:
+    name: MIT
+    url: https://github.com/imtiazcyou/sec-inspector/blob/main/LICENSE
+servers:
+  - url: http://127.0.0.1:8787
+    description: Local self-hosted server
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+paths:
+  /api/v1/health:
+    get:
+      summary: Service health check
+      responses:
+        "200":
+          description: Healthy service metadata
+  /api/v1/inspect/url:
+    post:
+      summary: Inspect a URL for phishing, homographs, obfuscated IPs, and open redirects
+      security:
+        - {}
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  example: "https://xn--aypal-c5e.com/login"
+      responses:
+        "200":
+          description: Structured URL risk report
+        "400":
+          description: Invalid input
+        "401":
+          description: Missing or invalid Bearer token (when SEC_INSPECTOR_API_KEY is set)
+        "413":
+          description: Payload exceeds 64 KB limit
+        "429":
+          description: Rate limit exceeded
+  /api/v1/audit/domain:
+    post:
+      summary: Audit domain DNS & email security (SPF, DMARC, DKIM, CAA, DNSSEC) and optional RDAP/CT intel
+      security:
+        - {}
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [domain]
+              properties:
+                domain:
+                  type: string
+                  example: "github.com"
+                includeIntel:
+                  type: boolean
+                  default: false
+      responses:
+        "200":
+          description: Domain DNS & optional threat intelligence report
+        "400":
+          description: Invalid or SSRF-blocked domain
+  /api/v1/inspect/password:
+    post:
+      summary: Offline password entropy and crack-time estimation
+      description: Never send real production passwords over untrusted networks.
+      security:
+        - {}
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+      responses:
+        "200":
+          description: Offline password strength report
+  /api/v1/analyze/headers:
+    post:
+      summary: Analyze raw RFC 5322 email headers for spoofing and auth alignment
+      security:
+        - {}
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [headers]
+              properties:
+                headers:
+                  type: string
+      responses:
+        "200":
+          description: Email header forensics report

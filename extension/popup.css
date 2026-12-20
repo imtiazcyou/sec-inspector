@@ -1,0 +1,76 @@
+/* SEC Inspector Extension — Dark Navy + Cyan & Emerald (Zero Purple) */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  width: 360px;
+  background: #070d19;
+  color: #f1f5f9;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+}
+.ext-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px;
+  background: #0d172a;
+  border-bottom: 1px solid #1e3354;
+}
+.ext-header h1 { margin: 0; font-size: 15px; }
+.tagline { margin: 2px 0 0; font-size: 11px; color: #22d3ee; }
+.pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+}
+.ext-main { padding: 12px 14px; }
+.ext-form { display: flex; gap: 6px; margin-bottom: 10px; }
+.ext-form input {
+  flex: 1;
+  background: #13223b;
+  color: #f1f5f9;
+  border: 1px solid #2a4670;
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 12px;
+}
+.ext-form button {
+  background: linear-gradient(135deg, #06b6d4, #10b981);
+  color: #04101c;
+  border: none;
+  border-radius: 7px;
+  padding: 7px 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ext-card {
+  background: #0d172a;
+  border: 1px solid #1e3354;
+  border-radius: 9px;
+  padding: 10px;
+  margin-bottom: 8px;
+}
+.verdict-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-weight: 700; }
+.v-low { color: #34d399; }
+.v-medium { color: #f59e0b; }
+.v-high { color: #ef4444; }
+.sig-item {
+  border-left: 3px solid #06b6d4;
+  padding: 4px 8px;
+  margin-top: 6px;
+  background: #13223b;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.sig-item.high { border-left-color: #ef4444; }
+.sig-item.medium { border-left-color: #f59e0b; }
+.ext-footer {
+  padding: 8px 14px;
+  border-top: 1px solid #1e3354;
+  font-size: 11px;
+  color: #94a3b8;
+}

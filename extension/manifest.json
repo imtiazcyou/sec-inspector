@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "SEC Inspector — Phishing & IDN URL Guard",
+  "version": "2.0.0",
+  "description": "Inspect. Detect. Protect. 100% offline phishing URL, IDN homograph, and brand impersonation inspector by Md. Imtiaz.",
+  "permissions": [
+    "activeTab"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "SEC Inspector"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "sec-inspector@imtiazcyou.github.io",
+      "strict_min_version": "109.0"
+    }
+  }
+}
