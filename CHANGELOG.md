@@ -1,5 +1,27 @@
 # Changelog
 
+All notable changes to **SEC Inspector** are documented in this file.
+
+## [2.0.0] - 2026-12-20
+
+### Added
+- **Email Header Analyzer (`src/email-headers.mjs`):** 100% client-side RFC 5322 parser for `Received` hop timelines, TLS detection, SPF/DKIM/DMARC authentication verdicts, and `From`/`Reply-To`/`Return-Path` spoofing alignment.
+- **QR Code URL Security Scanner (`src/qr-scanner.mjs`):** Local `BarcodeDetector` QR image decoding and payload classification (`url`, `wifi`, `payment`, `action`, `text`) integrated with the URL & Phishing Inspector.
+- **Domain Age, CT & IP Intelligence (`src/intel.mjs`):** Live public RDAP domain age/registrar lookup, Certificate Transparency (`crt.sh`) summary with graceful fallback, IPv4/IPv6 private/reserved SSRF protection (`isPrivateOrReservedIp`), IP RDAP lookup, and optional BYOK Google Safe Browsing v4.
+- **Security Report Export (`src/report-export.mjs`):** Timestamped JSON schema v2.0.0 export and dedicated `@media print` executive PDF report styling.
+- **Internationalization (`src/i18n/index.mjs`):** 6 languages — English (default), Bangla, Spanish, French, Arabic (automatic `dir="rtl"`), and Hindi — with `Intl.NumberFormat` and `Intl.DateTimeFormat`.
+- **Premium Dark Navy & Light Theme UI:** Modern dark navy (`#070d19`) with cyan & emerald accents, accessible Light theme toggle, strict CSP meta tag, and zero `innerHTML` DOM rendering.
+- **Developer REST API (`api/`):** Zero-dependency Node.js v1 API (`/api/v1/health`, `/inspect/url`, `/audit/domain`, `/inspect/password`, `/analyze/headers`) with sliding-window rate limiting, 64 KB body cap, SSRF guards, strict security headers, optional Bearer auth, and OpenAPI 3.0.3 spec (`api/openapi.yaml`).
+- **Browser Extension (`extension/`):** Manifest V3 Chrome & Firefox offline URL inspector requesting only `activeTab` permission.
+- **Open-Source Community & Release Files:** `CODE_OF_CONDUCT.md`, GitHub Issue/PR templates, `docs/AUDIT_AND_ROADMAP.md`, `docs/API.md`, and `.github/workflows/release.yml`.
+
+### Hardened & Changed
+- Replaced all `innerHTML` assignments in `docs/app.js` with strict `textContent` DOM builders.
+- Added in-memory TTL caching (`clearDohCache`) and `try ... finally` timeout cleanup to `src/domain-audit.mjs` and `src/password-audit.mjs`.
+- Upgraded `src/url-inspector.mjs` to detect obfuscated IPv4 (decimal/hex/octal), IPv6 literals, private/cloud-metadata SSRF targets, BiDi/zero-width Unicode control characters, URL-encoded open redirects, and oversized inputs.
+
+---
+
 All notable changes to **SecInspector** are documented in this file.
 
 ## [1.1.0] - 2026-12-19
@@ -20,3 +42,4 @@ All notable changes to **SecInspector** are documented in this file.
 
 ### Added
 - Initial release with Phishing URL Inspector, Live Cloudflare/Google DoH Domain & Email Security Auditor (SPF/DMARC/DKIM/CAA/DNSSEC), Privacy-Safe HIBP k-Anonymity Password Checker, bilingual EN/বাংলা UI, and custom banner.
+

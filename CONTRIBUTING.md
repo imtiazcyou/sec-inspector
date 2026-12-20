@@ -1,31 +1,25 @@
-# Contributing to SecInspector
+# Contributing to SEC Inspector
 
-Thank you for helping improve **SecInspector**!
+Thank you for helping improve **SEC Inspector ("Inspect. Detect. Protect.")**!
 
-## Development Setup
+## Development Workflow
+1. Fork the repository and create a feature branch from `main` (never push directly to `main`).
+2. Keep zero external runtime dependencies in `src/` and `api/`.
+3. After editing any file in `src/`, sync browser & extension copies:
+   ```bash
+   npm run sync:docs
+   ```
+4. Run the full automated test suite and syntax checks:
+   ```bash
+   npm test
+   node --check docs/app.js api/server.mjs extension/popup.js
+   ```
 
-SecInspector has **zero runtime dependencies** and runs on Node.js 20+ and modern browsers.
+## Adding or Improving Translations
+- All locales live in `src/i18n/index.mjs` (`en`, `bn`, `es`, `fr`, `ar`, `hi`).
+- Every new key must be added to all supported locales (enforced automatically by `test/v2-platform.test.mjs`).
 
-```bash
-git clone https://github.com/imtiazcyou/sec-inspector.git
-cd sec-inspector
-npm test
-```
-
-## Project Layout
-
-- `src/punycode.mjs` — Dependency-free RFC 3492 Punycode decoder, script classifier & confusable skeleton builder
-- `src/url-inspector.mjs` — Offline phishing, homograph & brand-impersonation inspector
-- `src/domain-audit.mjs` — Live Cloudflare/Google DoH SPF/DMARC/DKIM/CAA/DNSSEC auditor
-- `src/password-audit.mjs` — Local entropy & HIBP k-anonymity password checker
-- `docs/` — Static GitHub Pages web app (`docs/lib/` is synced from `src/`)
-- `test/` — Node built-in test runner suite (`node --test`)
-
-## Contribution Guidelines
-
-1. **Keep zero runtime dependencies** and ensure all `src/*.mjs` modules work identically in Node.js 20+ and browsers.
-2. **Sync `docs/lib/`** after editing any file in `src/` by running `npm run sync:docs`.
-3. **Preserve backward compatibility** for `inspectUrl`, `auditDomain`, and `auditPassword`.
-4. **Provide bilingual strings** (English and natural বাংলা) for every user-facing signal or UI label.
-5. **Verified domains only:** When adding a brand to `PROTECTED_BRANDS`, include only verified official domains in `officialDomains`.
-6. **Run `npm test`** before opening a pull request.
+## Security & Honesty Standards
+- Never introduce `innerHTML`, `eval`, or unsafe DOM sinks.
+- Never fabricate threat intelligence or claim 100% phishing detection.
+- Follow the [Code of Conduct](./CODE_OF_CONDUCT.md).

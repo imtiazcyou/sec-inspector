@@ -25,10 +25,14 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
-      - name: Run unit test suite
+      - name: Run full test suite
         run: npm test
 
-      - name: Verify browser module syntax
+      - name: Verify module syntax (web, API, extension)
         run: |
           node --check docs/app.js
           node --check docs/lib/index.mjs
+          node --check docs/lib/i18n/index.mjs
+          node --check api/security.mjs
+          node --check api/server.mjs
+          node --check extension/popup.js
