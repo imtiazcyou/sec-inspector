@@ -46,30 +46,58 @@ function unquoteTxt(data) {
   return trimmed;
 }
 
-export async function queryDoh(name, type, fetchImpl = globalThis.fetch) {
+const DOH_CACHE = new Map();
+const DOH_CACHE_TTL_MS = 60_000;
+const DOH_CACHE_MAX_ENTRIES = 256;
+
+export function clearDohCache() {
+  DOH_CACHE.clear();
+}
+
+export async function queryDoh(name, type, fetchImpl = globalThis.fetch, options = {}) {
+  const useCache = options.useCache !== false && fetchImpl === globalThis.fetch;
+  const cacheKey = `${String(name).toLowerCase()}|${String(type).toUpperCase()}`;
+  if (useCache) {
+    const cached = DOH_CACHE.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value;
+    }
+    if (cached) DOH_CACHE.delete(cacheKey);
+  }
+
   let lastError;
+  const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 8000;
   for (const provider of DOH_PROVIDERS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000);
       const res = await fetchImpl(provider.buildUrl(name, type), {
         headers: { Accept: "application/dns-json" },
         signal: controller.signal
       });
-      clearTimeout(timer);
       if (!res.ok) {
         lastError = new Error(`${provider.name} HTTP ${res.status}`);
         continue;
       }
       const json = await res.json();
-      return {
+      const result = {
         provider: provider.name,
         status: json.Status ?? 0,
         ad: Boolean(json.AD),
         answers: Array.isArray(json.Answer) ? json.Answer : []
       };
+      if (useCache) {
+        if (DOH_CACHE.size >= DOH_CACHE_MAX_ENTRIES) {
+          const oldestKey = DOH_CACHE.keys().next().value;
+          if (oldestKey) DOH_CACHE.delete(oldestKey);
+        }
+        DOH_CACHE.set(cacheKey, { value: result, expiresAt: Date.now() + DOH_CACHE_TTL_MS });
+      }
+      return result;
     } catch (err) {
       lastError = err;
+    } finally {
+      clearTimeout(timer);
     }
   }
   throw lastError ?? new Error("DNS-over-HTTPS query failed.");

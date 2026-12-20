@@ -279,6 +279,9 @@ export function inspectUrl(rawInput) {
   if (!raw) {
     throw new Error("Please enter a URL or link to inspect.");
   }
+  if (raw.length > 8192) {
+    throw new Error("URL exceeds maximum supported length (8192 characters).");
+  }
 
   const lowerRaw = raw.toLowerCase();
   const signals = [];
@@ -372,6 +375,68 @@ export function inspectUrl(rawInput) {
     queryParams,
     hash: parsed.hash || ""
   };
+
+  // 0. Zero-width or Bidirectional (BiDi) Unicode control characters
+  if (/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/.test(raw)) {
+    signals.push({
+      id: "bidi-or-zerowidth-chars",
+      severity: "high",
+      weight: 42,
+      titleEn: "Hidden zero-width or BiDi text-direction control characters",
+      titleBn: "লুকানো জিরো-উইডথ বা BiDi কন্ট্রোল ক্যারেক্টার শনাক্ত হয়েছে",
+      detailEn: "Invisible Unicode or right-to-left override (RLO) characters can disguise a link's true extension or domain visually.",
+      detailBn: "অদৃশ্য ইউনিকোড বা টেক্সট-দিক পরিবর্তনকারী (RLO) অক্ষর ব্যবহার করে আসল ডোমেইন বা ফাইল এক্সটেনশন লুকানো হতে পারে।"
+    });
+  }
+
+  // 0b. Obfuscated IPv4 (decimal/hex/octal), IPv6 literal, or Private/SSRF IP target
+  const rawHostToken = raw.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, "").split(/[/?#]/)[0].split("@").pop().replace(/:\d+$/, "");
+  const isObfuscatedIp = /^(?:0x[0-9a-f]+|\d{8,10}|0[0-7]+\.[0-7.]+)$/i.test(rawHostToken);
+  const isIpv6Literal = hostname.startsWith("[") && hostname.endsWith("]");
+  const isPrivateOrLoopback =
+    hostname === "localhost" ||
+    /^127\./.test(hostname) ||
+    /^10\./.test(hostname) ||
+    /^192\.168\./.test(hostname) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(hostname) ||
+    /^169\.254\./.test(hostname) ||
+    hostname === "0.0.0.0" ||
+    hostname === "[::1]" ||
+    /^\[(fe80|fc|fd)/i.test(hostname);
+
+  if (isObfuscatedIp) {
+    signals.push({
+      id: "obfuscated-ip-host",
+      severity: "high",
+      weight: 48,
+      titleEn: "Obfuscated IP address format (" + rawHostToken + " -> " + hostname + ")",
+      titleBn: "গোপন/অবফাসকেটেড IP ফরম্যাট (" + rawHostToken + " -> " + hostname + ")",
+      detailEn: "Decimal, hexadecimal, or octal IP notation is frequently used to bypass naive URL filters and hide the real destination.",
+      detailBn: "ডেসিমাল, হেক্স বা অক্টাল IP ব্যবহার করে সাধারণ লিংক ফিল্টার এড়ানোর চেষ্টা করা হয়।"
+    });
+  } else if (isIpv6Literal) {
+    signals.push({
+      id: "ipv6-literal-host",
+      severity: "medium",
+      weight: 28,
+      titleEn: "Direct IPv6 literal address (" + hostname + ")",
+      titleBn: "সরাসরি IPv6 অ্যাড্রেস ব্যবহার করা হয়েছে (" + hostname + ")",
+      detailEn: "Public legitimate services rarely ask users to sign in via raw IPv6 literals.",
+      detailBn: "বৈধ ওয়েবসাইট সাধারণত সরাসরি IPv6 অ্যাড্রেসে লগইন করতে বলে না।"
+    });
+  }
+
+  if (isPrivateOrLoopback) {
+    signals.push({
+      id: "private-or-loopback-target",
+      severity: "high",
+      weight: 38,
+      titleEn: "Internal / private network or loopback target (" + hostname + ")",
+      titleBn: "প্রাইভেট নেটওয়ার্ক বা লোকালহোস্ট টার্গেট (" + hostname + ")",
+      detailEn: "This URL targets a private, loopback, or cloud-metadata IP range (SSRF / local-network exposure risk).",
+      detailBn: "এই লিংকটি প্রাইভেট নেটওয়ার্ক, লোকালহোস্ট বা ক্লাউড মেটাডাটা IP-কে নির্দেশ করছে (SSRF ঝুঁকি)।"
+    });
+  }
 
   // 1. Userinfo @ trick
   const authorityPart = raw.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, "").split(/[/?#]/)[0];
@@ -519,7 +584,7 @@ export function inspectUrl(rawInput) {
   const openRedirectHits = [];
   for (const [k, v] of queryParams) {
     if (OPEN_REDIRECT_PARAMS.has(k.toLowerCase())) {
-      const val = v.trim();
+      const val = safeDecodeUri(v.trim()).trim();
       if (/^(https?:\/\/|\/\/)/i.test(val)) {
         try {
           const targetUrl = new URL(val.startsWith("//") ? "https:" + val : val);
