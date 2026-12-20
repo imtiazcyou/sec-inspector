@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SEC Inspector</title>
+  <link rel="stylesheet" href="./popup.css" />
+</head>
+<body>
+  <header class="ext-header">
+    <div>
+      <h1>SEC Inspector</h1>
+      <p class="tagline">Inspect. Detect. Protect.</p>
+    </div>
+    <span class="pill">OFFLINE</span>
+  </header>
+
+  <main class="ext-main">
+    <form id="ext-form" class="ext-form">
+      <input id="ext-url" type="text" placeholder="Current tab or paste URL..." autocomplete="off" spellcheck="false" />
+      <button type="submit">Inspect</button>
+    </form>
+    <div id="ext-output" class="ext-output"></div>
+  </main>
+
+  <footer class="ext-footer">
+    100% local analysis. Minimum permission: <code>activeTab</code> only.
+  </footer>
+
+  <script type="module" src="./popup.js"></script>
+</body>
+</html>
