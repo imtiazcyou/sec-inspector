@@ -165,7 +165,6 @@ export async function checkPasswordBreach(password, options = {}) {
       headers: { "Add-Padding": "true" },
       signal: controller.signal
     });
-    clearTimeout(timer);
     if (!res.ok) {
       throw new Error(`HIBP API returned HTTP ${res.status}`);
     }
@@ -184,9 +183,8 @@ export async function checkPasswordBreach(password, options = {}) {
       pwned: breachCount > 0,
       breachCount
     };
-  } catch (err) {
+  } finally {
     clearTimeout(timer);
-    throw err;
   }
 }
 

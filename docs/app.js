@@ -1,355 +1,437 @@
-import { inspectUrl, auditDomain, auditPassword } from "./lib/index.mjs";
+/**
+ * SEC Inspector v2.0 — Browser Application Controller
+ * Strictly ZERO innerHTML / outerHTML / insertAdjacentHTML (DOM-XSS safe via textContent only).
+ * Author: Md. Imtiaz (https://github.com/imtiazcyou/sec-inspector)
+ */
 
-const I18N = {
-  en: {
-    brandSub: "Website, Email & Phishing Security Checker",
-    ethicalBadge: "ETHICAL & DEFENSIVE USE",
-    ethicalText: "Read-only defensive security & awareness tool. URL inspection runs 100% offline in your browser (never fetches or visits suspicious links), domain audits query public DNS-over-HTTPS, and password checks use k-anonymity SHA-1 prefixes.",
-    tabUrl: "Phishing & URL Inspector",
-    tabDomain: "Live Domain & Email Audit",
-    tabPassword: "Password & Breach Check",
-    urlHeading: "Phishing & Suspicious Link Inspector",
-    urlDesc: "Runs 100% offline in your browser without visiting the URL. Detects Bangladesh & global brand impersonation, true Cyrillic/Greek IDN homographs, mixed scripts, Punycode, open redirects, raw IPs, and '@' tricks.",
-    btnInspectUrl: "Inspect Link",
-    domainHeading: "Live Domain & Email Security Auditor",
-    domainDesc: "Queries live public DNS-over-HTTPS (Cloudflare DoH with Google DoH fallback) directly from your browser. Audits SPF, DMARC, common DKIM selectors, CAA, DNSSEC, and generates copy-paste DNS fix records.",
-    btnAuditDomain: "Run Live Audit",
-    pwdHeading: "Privacy-Safe Password Strength & Breach Check",
-    pwdDesc: "Calculates offline entropy & crack time locally. Breach checks use Have I Been Pwned k-anonymity: SHA-1 is computed inside your browser and ONLY the first 5 hex characters are sent. Your password never leaves your device.",
-    btnCheckPwd: "Analyze",
-    pwdHibpToggle: "Check Have I Been Pwned breach database (k-anonymity SHA-1 prefix only)",
-    examplesLabel: "Examples:",
-    pwdTrySample: "Demo test:",
-    exBkashSafe: "bKash (Official)",
-    exBkashPhish: "bKash Subdomain Phish",
-    exNagadPhish: "Nagad Fake Bonus",
-    exPaypalTypo: "PayPal Lookalike",
-    exHomograph: "Homograph Attack (pаypal.com)",
-    exPwdWeak: "Weak / Breached",
-    exPwdStrong: "Strong Random"
-  },
-  bn: {
-    brandSub: "ওয়েবসাইট, ইমেইল ও ফিশিং লিংক সিকিউরিটি চেকার",
-    ethicalBadge: "নৈতিক ও প্রতিরক্ষামূলক ব্যবহার",
-    ethicalText: "এটি সম্পূর্ণ read-only প্রতিরক্ষামূলক সিকিউরিটি ও সচেতনতা টুল। লিংক যাচাই ১০০% অফলাইনে ব্রাউজারেই চলে (কখনো সন্দেহজনক লিংক ভিজিট করে না), ডোমেইন অডিটে পাবলিক DNS-over-HTTPS ব্যবহৃত হয় এবং পাসওয়ার্ড লিক চেক k-anonymity প্রিফিক্সে হয়।",
-    tabUrl: "ফিশিং ও লিংক যাচাই",
-    tabDomain: "লাইভ ডোমেইন ও ইমেইল অডিট",
-    tabPassword: "পাসওয়ার্ড ও লিক চেক",
-    urlHeading: "ফিশিং ও সন্দেহজনক লিংক ইন্সপেক্টর",
-    urlDesc: "লিংক ভিজিট না করেই ১০০% অফলাইনে যাচাই করে। বাংলাদেশি ও গ্লোবাল ব্র্যান্ড নকল, আসল সিরিলিক/গ্রিক হোমোগ্রাফ আক্রমণ, মিশ্র বর্ণমালা, Punycode, ওপেন রিডাইরেক্ট ও '@' কৌশল ধরে।",
-    btnInspectUrl: "লিংক যাচাই করুন",
-    domainHeading: "লাইভ ডোমেইন ও ইমেইল সিকিউরিটি অডিটর",
-    domainDesc: "সরাসরি ব্রাউজার থেকে Cloudflare/Google DNS-over-HTTPS দিয়ে আসল SPF, DMARC, DKIM, CAA ও DNSSEC যাচাই করে এবং ঠিক করার জন্য কপি-পেস্ট DNS রেকর্ড দেয়।",
-    btnAuditDomain: "লাইভ অডিট চালান",
-    pwdHeading: "নিরাপদ পাসওয়ার্ড শক্তি ও ব্রিচ চেকার",
-    pwdDesc: "অফলাইনে পাসওয়ার্ডের এনট্রপি ও ক্র্যাক সময় হিসাব করে। Have I Been Pwned k-anonymity ব্যবহার করে শুধু SHA-1 হ্যাশের প্রথম ৫ অক্ষর পাঠানো হয় — আসল পাসওয়ার্ড কখনো ডিভাইস ছাড়ে না।",
-    btnCheckPwd: "বিশ্লেষণ করুন",
-    pwdHibpToggle: "Have I Been Pwned ডেটাবেসে পাসওয়ার্ড লিক যাচাই করুন (শুধু প্রথম ৫ অক্ষরের SHA-1 প্রিফিক্স)",
-    examplesLabel: "উদাহরণ:",
-    pwdTrySample: "ডেমো টেস্ট:",
-    exBkashSafe: "বিকাশ (অফিসিয়াল)",
-    exBkashPhish: "বিকাশ সাবডোমেইন ফিশিং",
-    exNagadPhish: "নগদ ভুয়া বোনাস",
-    exPaypalTypo: "পেপ্যাল নকল (paypa1)",
-    exHomograph: "হোমোগ্রাফ আক্রমণ (pаypal.com)",
-    exPwdWeak: "দুর্বল / ফাঁসকৃত",
-    exPwdStrong: "শক্তিশালী র‍্যান্ডম"
+import {
+  inspectUrl,
+  auditDomain,
+  auditPassword,
+  analyzeEmailHeaders,
+  SAMPLE_PHISHING_HEADER,
+  SAMPLE_LEGIT_HEADER,
+  gatherDomainIntel,
+  checkGoogleSafeBrowsing,
+  decodeQrFromImageSource,
+  analyzeQrPayload,
+  buildSecurityReport,
+  serializeSecurityReport
+} from "./lib/index.mjs";
+import { t, getLocaleMeta, formatNumber, formatDate } from "./lib/i18n/index.mjs";
+
+// Safe DOM builder — exclusively uses textContent, never innerHTML
+function el(tag, attrs = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "className") node.className = String(v);
+    else if (k === "text") node.textContent = String(v);
+    else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2).toLowerCase(), v);
+    else node.setAttribute(k, String(v));
   }
+  const list = Array.isArray(children) ? children : [children];
+  for (const child of list) {
+    if (child === null || child === undefined || child === false) continue;
+    node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+  }
+  return node;
+}
+
+function clearNode(node) {
+  while (node.firstChild) node.removeChild(node.firstChild);
+}
+
+// Persistent state (Language & Theme)
+let currentLang = "en";
+let currentTheme = "dark";
+try {
+  const savedLang = localStorage.getItem("sec_inspector_lang");
+  if (savedLang) currentLang = getLocaleMeta(savedLang).code;
+  const savedTheme = localStorage.getItem("sec_inspector_theme");
+  if (savedTheme === "light" || savedTheme === "dark") currentTheme = savedTheme;
+} catch {
+  // ignore storage restriction
+}
+
+const langSelect = document.getElementById("lang-select");
+const themeToggle = document.getElementById("theme-toggle");
+const themeLabel = document.getElementById("theme-label");
+
+function applyTheme(theme) {
+  currentTheme = theme === "light" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", currentTheme);
+  themeLabel.textContent = currentTheme === "dark" ? t(currentLang, "themeLight") : t(currentLang, "themeDark");
+  try {
+    localStorage.setItem("sec_inspector_theme", currentTheme);
+  } catch {
+    // ignore
+  }
+}
+
+function applyLanguage(langCode) {
+  const meta = getLocaleMeta(langCode);
+  currentLang = meta.code;
+  document.documentElement.lang = meta.code;
+  document.documentElement.dir = meta.dir;
+  langSelect.value = meta.code;
+
+  for (const node of document.querySelectorAll("[data-i18n]")) {
+    node.textContent = t(currentLang, node.getAttribute("data-i18n"));
+  }
+  for (const node of document.querySelectorAll("[data-i18n-placeholder]")) {
+    node.setAttribute("placeholder", t(currentLang, node.getAttribute("data-i18n-placeholder")));
+  }
+  applyTheme(currentTheme);
+  try {
+    localStorage.setItem("sec_inspector_lang", currentLang);
+  } catch {
+    // ignore
+  }
+}
+
+langSelect.addEventListener("change", () => applyLanguage(langSelect.value));
+themeToggle.addEventListener("click", () => applyTheme(currentTheme === "dark" ? "light" : "dark"));
+
+// Tab navigation
+const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
+const panels = {
+  url: document.getElementById("panel-url"),
+  domain: document.getElementById("panel-domain"),
+  headers: document.getElementById("panel-headers"),
+  password: document.getElementById("panel-password")
 };
 
-let currentLang = "en";
-let lastUrlResult = null;
-let lastDomainResult = null;
-let lastPwdResult = null;
-
-function esc(val) {
-  return String(val ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function renderScoreGauge(score, tone, centerText, subText) {
-  const r = 30;
-  const c = 2 * Math.PI * r;
-  const pct = Math.max(0, Math.min(100, Number(score) || 0));
-  const offset = c * (1 - pct / 100);
-  return '<div class="score-gauge" aria-label="Score ' + pct + ' out of 100">' +
-    '<svg viewBox="0 0 76 76"><circle class="gauge-bg" cx="38" cy="38" r="' + r + '" />' +
-    '<circle class="gauge-fg ' + esc(tone) + '" cx="38" cy="38" r="' + r + '" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '" /></svg>' +
-    '<div class="gauge-label">' + esc(centerText) + '<small>' + esc(subText) + '</small></div></div>';
-}
-
-function buildUrlTextReport(res, isBn) {
-  const lines = [
-    "=== SecInspector URL Security Report ===",
-    (isBn ? "ইনপুট লিংক: " : "Input URL: ") + res.input,
-    (isBn ? "ফলাফল: " : "Verdict: ") + res.verdict.toUpperCase() + " (" + res.score + "/100)",
-    (isBn ? "ASCII/Punycode হোস্ট: " : "ASCII/Punycode Host: ") + (res.anatomy.hostname || "N/A"),
-    (isBn ? "ডিকোড করা ইউনিকোড হোস্ট: " : "Decoded Unicode Host: ") + (res.anatomy.unicodeHostname || "N/A")
-  ];
-  if (res.impersonation) {
-    lines.push((isBn ? "নকল ব্র্যান্ড: " : "Impersonated Brand: ") + res.impersonation.brandName + " (Official: " + res.impersonation.officialDomain + ", Type: " + res.impersonation.type + ")");
+function switchTab(tabKey) {
+  for (const btn of tabButtons) {
+    const isActive = btn.dataset.tab === tabKey;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-selected", String(isActive));
   }
-  if (res.characterAnalysis.length) {
-    lines.push(isBn ? "অক্ষর বিশ্লেষণ:" : "Character Analysis:");
-    for (const c of res.characterAnalysis) {
-      lines.push("  - " + (isBn ? c.summaryBn : c.summaryEn));
-    }
+  for (const [k, panel] of Object.entries(panels)) {
+    const active = k === tabKey;
+    panel.classList.toggle("active", active);
+    panel.hidden = !active;
   }
-  if (res.signals.length) {
-    lines.push(isBn ? "শনাক্তকৃত সংকেত:" : "Detected Signals:");
-    for (const s of res.signals) {
-      lines.push("  - [" + s.severity.toUpperCase() + " +" + s.weight + "] " + (isBn ? s.titleBn : s.titleEn));
-    }
-  }
-  lines.push("Generated offline by SecInspector — https://imtiazcyou.github.io/sec-inspector/");
-  return lines.join("\n");
 }
 
-function applyLanguage(lang) {
-  currentLang = lang;
-  document.documentElement.lang = lang;
-  document.querySelectorAll(".lang-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.lang === lang);
-  });
-  const dict = I18N[lang];
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const key = el.getAttribute("data-i18n");
-    if (dict[key]) el.textContent = dict[key];
-  });
-  if (lastUrlResult) renderUrlResult(lastUrlResult);
-  if (lastDomainResult) renderDomainResult(lastDomainResult);
-  if (lastPwdResult) renderPwdResult(lastPwdResult);
+for (const btn of tabButtons) {
+  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
 }
 
-document.querySelectorAll(".lang-btn").forEach((btn) => {
-  btn.addEventListener("click", () => applyLanguage(btn.dataset.lang));
-});
+// Report actions (Copy, Export JSON, Print/PDF)
+function downloadJsonReport(filename, reportObj) {
+  const blob = new Blob([serializeSecurityReport(reportObj)], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = el("a", { href: url, download: filename });
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
-document.querySelectorAll(".tab-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const target = btn.dataset.tab;
-    document.querySelectorAll(".tab-btn").forEach((b) => {
-      const active = b.dataset.tab === target;
-      b.classList.toggle("active", active);
-      b.setAttribute("aria-selected", String(active));
-    });
-    document.querySelectorAll(".tab-panel").forEach((p) => {
-      p.classList.toggle("active", p.id === "panel-" + target);
-    });
-  });
-});
-
-document.addEventListener("click", async (e) => {
-  const copyBtn = e.target.closest(".copy-btn");
-  if (copyBtn) {
-    const text = copyBtn.getAttribute("data-copy");
-    if (!text) return;
+function buildActionBar(kind, target, data, plainSummary) {
+  const copyBtn = el("button", { type: "button", className: "secondary-btn", text: t(currentLang, "copyReport") });
+  copyBtn.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(text);
-      const old = copyBtn.textContent;
-      copyBtn.textContent = currentLang === "bn" ? "কপি হয়েছে" : "Copied";
-      setTimeout(() => { copyBtn.textContent = old; }, 1400);
+      await navigator.clipboard.writeText(plainSummary);
+      copyBtn.textContent = t(currentLang, "copied");
+      setTimeout(() => { copyBtn.textContent = t(currentLang, "copyReport"); }, 1600);
     } catch {
-      copyBtn.textContent = "Copy failed";
+      copyBtn.textContent = "Clipboard blocked";
     }
-    return;
-  }
-  const reportBtn = e.target.closest("#copy-url-report");
-  if (reportBtn && lastUrlResult) {
-    try {
-      const report = buildUrlTextReport(lastUrlResult, currentLang === "bn");
-      await navigator.clipboard.writeText(report);
-      const old = reportBtn.textContent;
-      reportBtn.textContent = currentLang === "bn" ? "রিপোর্ট কপি হয়েছে" : "Report Copied";
-      setTimeout(() => { reportBtn.textContent = old; }, 1600);
-    } catch {
-      reportBtn.textContent = "Copy failed";
-    }
-  }
-});
+  });
 
-// ==================== TAB 1: URL INSPECTOR ====================
+  const jsonBtn = el("button", { type: "button", className: "secondary-btn", text: t(currentLang, "exportJson") });
+  jsonBtn.addEventListener("click", () => {
+    const report = buildSecurityReport(kind, target, data, { locale: currentLang });
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    downloadJsonReport("sec-inspector-" + kind + "-" + stamp + ".json", report);
+  });
+
+  const pdfBtn = el("button", { type: "button", className: "secondary-btn", text: t(currentLang, "exportPdf") });
+  pdfBtn.addEventListener("click", () => window.print());
+
+  return el("div", { className: "action-bar" }, [copyBtn, jsonBtn, pdfBtn]);
+}
+
+function verdictBadge(verdict) {
+  const v = String(verdict || "low").toLowerCase();
+  const key = v === "high" ? "riskHigh" : v === "medium" ? "riskMedium" : "riskLow";
+  const cls = v === "high" ? "badge-high" : v === "medium" ? "badge-medium" : "badge-low";
+  return el("span", { className: "badge " + cls, text: t(currentLang, key) });
+}
+
+function kvGrid(items) {
+  return el(
+    "div",
+    { className: "kv-grid" },
+    items.map(([label, val, mono]) =>
+      el("div", { className: "kv-item" }, [
+        el("div", { className: "kv-label", text: label }),
+        el("div", { className: mono ? "kv-value mono" : "kv-value", text: val === null || val === undefined || val === "" ? "—" : String(val) })
+      ])
+    )
+  );
+}
+
+// =========================================================================
+// TAB 1: URL & QR PHISHING INSPECTOR
+// =========================================================================
 const urlForm = document.getElementById("url-form");
 const urlInput = document.getElementById("url-input");
+const gsbKeyInput = document.getElementById("gsb-key-input");
 const urlResults = document.getElementById("url-results");
 
-function renderHighlightedHostname(unicodeHostname, charAnalysis) {
-  const suspiciousByIdx = new Map(charAnalysis.map((c) => [c.index, c]));
-  const chars = Array.from(unicodeHostname);
-  return chars.map((ch, idx) => {
-    const info = suspiciousByIdx.get(idx);
-    if (!info) return esc(ch);
-    const cls = info.suspicious ? "char-fake" : "char-idn";
-    const title = info.summaryEn;
-    return '<span class="' + cls + '" title="' + esc(title) + '">' + esc(ch) + '</span>';
-  }).join("");
-}
-
-function renderUrlResult(res) {
+function renderUrlReport(res, gsbRes = null, qrMeta = null) {
+  clearNode(urlResults);
   const isBn = currentLang === "bn";
-  const verdictText = {
-    low: isBn ? "বড় কোনো ঝুঁকি পাওয়া যায়নি (কম ঝুঁকি)" : "NO MAJOR RED FLAGS FOUND (LOW RISK)",
-    medium: isBn ? "সতর্কতা প্রয়োজন (মাঝারি ঝুঁকি)" : "CAUTION — MEDIUM RISK",
-    high: isBn ? "উচ্চ ঝুঁকি / ফিশিং সতর্কতা (HIGH RISK)" : "HIGH RISK — PHISHING ALERT"
-  }[res.verdict];
+  const scoreClass = res.verdict === "high" ? "score-high" : res.verdict === "medium" ? "score-medium" : "score-low";
+  const summaryText = [
+    "SEC Inspector v2.0 — URL Report",
+    "Target: " + res.input,
+    "Risk Score: " + res.score + "/100 (" + res.verdict.toUpperCase() + ")",
+    "Signals: " + (res.signals.map((s) => s.titleEn).join("; ") || "None")
+  ].join("\n");
 
-  const badgeCls = res.verdict === "high" ? "badge-fail" : res.verdict === "medium" ? "badge-warn" : "badge-pass";
-  const a = res.anatomy;
+  const topCard = el("div", { className: "result-card" }, [
+    el("div", { className: "verdict-header" }, [
+      el("div", { className: "verdict-left" }, [
+        el("span", { className: "score-pill " + scoreClass, text: formatNumber(currentLang, res.score) + " / 100" }),
+        verdictBadge(res.verdict),
+        qrMeta ? el("span", { className: "badge badge-info", text: "QR: " + qrMeta.kind.toUpperCase() }) : null
+      ]),
+      buildActionBar("url", res.input, { urlInspection: res, safeBrowsing: gsbRes, qr: qrMeta }, summaryText)
+    ]),
+    kvGrid([
+      ["Normalized URL", res.normalized, true],
+      ["Hostname (ASCII)", res.anatomy.hostname, true],
+      ["Unicode / Decoded", res.anatomy.unicodeHostname || res.anatomy.hostname, true],
+      ["Registrable Domain", res.anatomy.registrableDomain, true],
+      ["Protocol", res.anatomy.protocol, true],
+      ["IDN / Mixed Script", (res.anatomy.isPunycode ? "Punycode" : "ASCII") + (res.anatomy.mixedScript ? " (Mixed Script!)" : ""), false]
+    ])
+  ]);
+  urlResults.appendChild(topCard);
 
-  const impersonationBlock = res.impersonation
-    ? '<div class="impersonation-callout"><strong>' +
-        esc(isBn ? "নকল ব্র্যান্ড শনাক্ত: " : "Impersonated Brand: ") + esc(res.impersonation.brandName) + '</strong> · ' +
-        esc(isBn ? "অফিসিয়াল ডোমেইন: " : "Official Domain: ") + '<code>https://' + esc(res.impersonation.officialDomain) + '</code> (' + esc(res.impersonation.type) + ')</div>'
-    : "";
+  if (gsbRes && (gsbRes.checked || gsbRes.error)) {
+    const gsbCard = el("div", { className: "result-card" }, [
+      el("h3", { className: "section-heading", text: "Google Safe Browsing v4 (BYOK)" }),
+      el("p", {
+        className: "muted-text",
+        text: gsbRes.error
+          ? gsbRes.error
+          : gsbRes.flagged
+            ? "FLAGGED by Google Safe Browsing: " + gsbRes.matches.map((m) => m.threatType).join(", ")
+            : "No threat matches returned by Google Safe Browsing v4 for this URL."
+      })
+    ]);
+    urlResults.appendChild(gsbCard);
+  }
 
-  const hostnameCompareBlock = a.isPunycode
-    ? '<div class="hostname-compare">' +
-        '<div class="kv-box"><div class="kv-key">' + (isBn ? "ডিকোড করা ইউনিকোড ডোমেইন" : "Decoded Unicode Hostname") + '</div><div class="kv-val">' + esc(a.unicodeHostname) + '</div></div>' +
-        '<div class="kv-box"><div class="kv-key">' + (isBn ? "আসল Punycode (ASCII)" : "Punycode (ASCII) Hostname") + '</div><div class="kv-val">' + esc(a.hostname) + '</div></div>' +
-      '</div>'
-    : "";
+  if (Array.isArray(res.characterAnalysis) && res.characterAnalysis.length > 0 && res.characterAnalysis.some((c) => c.suspicious)) {
+    const strip = el(
+      "div",
+      { className: "char-strip" },
+      res.characterAnalysis.map((c) =>
+        el("span", {
+          className: c.suspicious ? "char-box suspicious" : "char-box",
+          title: c.script + " (" + c.codePoint + ")",
+          text: c.char + (c.suspicious ? " [" + c.script + "]" : "")
+        })
+      )
+    );
+    urlResults.appendChild(
+      el("div", { className: "result-card" }, [
+        el("h3", { className: "section-heading", text: "Homograph Character Analysis" }),
+        strip
+      ])
+    );
+  }
 
-  const charCardHtml = res.characterAnalysis && res.characterAnalysis.length
-    ? '<div class="card"><h3 style="margin: 0 0 10px;">' + (isBn ? "অক্ষর-ভিত্তিক হোমোগ্রাফ বিশ্লেষণ" : "Character-Level Unicode Analysis") + '</h3>' +
-      '<div class="char-visual">' + renderHighlightedHostname(a.unicodeHostname, res.characterAnalysis) + '</div>' +
-      '<div class="signal-list">' + res.characterAnalysis.map((c) => {
-        const cBadge = c.suspicious ? "badge-fail" : "badge-warn";
-        return '<div class="signal-item"><div class="signal-top"><span class="signal-title">' +
-          esc(isBn ? c.summaryBn : c.summaryEn) + '</span><span class="badge ' + cBadge + '">' +
-          esc(c.script) + ' · ' + esc(c.codePoint) + '</span></div></div>';
-      }).join("") + '</div></div>'
-    : "";
-
-  const signalsHtml = res.signals.length
-    ? res.signals.map((s) => {
-        const sc = s.severity === "high" ? "badge-fail" : s.severity === "medium" ? "badge-warn" : s.severity === "info" ? "badge-pass" : "badge-info";
-        return '<div class="signal-item"><div class="signal-top"><span class="signal-title">' +
-          esc(isBn ? s.titleBn : s.titleEn) + '</span><span class="badge ' + sc + '">' +
-          esc(s.severity) + (s.weight > 0 ? " +" + s.weight : "") + '</span></div><p class="signal-detail">' +
-          esc(isBn ? s.detailBn : s.detailEn) + '</p></div>';
-      }).join("")
-    : '<p class="muted">' + (isBn ? "কোনো সন্দেহজনক গঠনগত সংকেত পাওয়া যায়নি।" : "No structural red flags detected.") + '</p>';
-
-  const adviceItems = (isBn ? res.advice.bn : res.advice.en).map((item) => "<li>" + esc(item) + "</li>").join("");
-
-  urlResults.innerHTML =
-    '<div class="verdict-card ' + esc(res.verdict) + '">' +
-      '<div style="flex:1; min-width:0;">' +
-        '<span class="badge ' + badgeCls + '">' + esc(verdictText) + '</span>' +
-        '<h3 style="margin: 8px 0 4px; word-break: break-all;">' + esc(a.unicodeHostname || a.hostname || res.input) + '</h3>' +
-        '<p class="muted" style="word-break: break-all;">' + esc(res.normalized) + '</p>' +
-        impersonationBlock +
-        hostnameCompareBlock +
-        '<div class="verdict-actions">' +
-          '<button type="button" id="copy-url-report" class="btn-copy-report">' + (isBn ? "রিপোর্ট কপি করুন" : "Copy Report") + '</button>' +
-        '</div>' +
-      '</div>' +
-      '<div class="verdict-right">' + renderScoreGauge(res.score, res.verdict, res.score + "/100", isBn ? "রিস্ক" : "RISK") + '</div>' +
-    '</div>' +
-    charCardHtml +
-    '<div class="card"><h3 style="margin: 0 0 12px;">' + (isBn ? "URL বিশ্লেষণ (Anatomy)" : "URL Anatomy") + '</h3><div class="kv-grid">' +
-      '<div class="kv-box"><div class="kv-key">Protocol</div><div class="kv-val">' + esc(a.protocol || "—") + '</div></div>' +
-      '<div class="kv-box"><div class="kv-key">Registrable Domain</div><div class="kv-val">' + esc(a.registrableDomain || "—") + '</div></div>' +
-      '<div class="kv-box"><div class="kv-key">Decoded Unicode Host</div><div class="kv-val">' + esc(a.unicodeHostname || "—") + '</div></div>' +
-      '<div class="kv-box"><div class="kv-key">Punycode / Mixed Script</div><div class="kv-val">' + (a.isPunycode ? "IDN/Punycode" : "ASCII") + " · " + (a.mixedScript ? "MIXED SCRIPT" : "Single Script") + '</div></div>' +
-      '<div class="kv-box"><div class="kv-key">Subdomain</div><div class="kv-val">' + esc(a.subdomain || "(none)") + '</div></div>' +
-      '<div class="kv-box"><div class="kv-key">Path</div><div class="kv-val">' + esc(a.path || "/") + '</div></div>' +
-    '</div></div>' +
-    '<div class="card"><h3 style="margin: 0 0 12px;">' + (isBn ? "শনাক্তকৃত সংকেত (Signals)" : "Detected Signals") + ' (' + res.signals.length + ')</h3><div class="signal-list">' + signalsHtml + '</div></div>' +
-    '<div class="card"><h3 style="margin: 0 0 6px;">' + (isBn ? "সুরক্ষা পরামর্শ" : "Safety Guidance") + '</h3><ul class="advice-list">' + adviceItems + '</ul></div>';
+  const sigList = el(
+    "ul",
+    { className: "signal-list" },
+    res.signals.map((s) =>
+      el("li", { className: "signal-item sev-" + (s.severity || "info") }, [
+        el("div", { className: "signal-title", text: (isBn && s.titleBn ? s.titleBn : s.titleEn) + (s.weight ? " (+" + s.weight + ")" : "") }),
+        el("div", { className: "signal-detail", text: isBn && s.detailBn ? s.detailBn : s.detailEn })
+      ])
+    )
+  );
+  urlResults.appendChild(
+    el("div", { className: "result-card" }, [
+      el("h3", { className: "section-heading", text: "Detection Signals (" + formatNumber(currentLang, res.signals.length) + ")" }),
+      sigList
+    ])
+  );
 }
 
-function runUrlInspect(value) {
+async function runUrlInspection(rawUrl, qrMeta = null) {
+  clearNode(urlResults);
   try {
-    const res = inspectUrl(value);
-    lastUrlResult = res;
-    renderUrlResult(res);
+    const res = inspectUrl(rawUrl);
+    let gsbRes = null;
+    const gsbKey = gsbKeyInput.value.trim();
+    if (gsbKey) {
+      gsbRes = await checkGoogleSafeBrowsing(res.normalized, gsbKey);
+    }
+    renderUrlReport(res, gsbRes, qrMeta);
   } catch (err) {
-    urlResults.innerHTML = '<div class="error-box">' + esc(err.message) + '</div>';
+    urlResults.appendChild(el("div", { className: "error-box", text: err.message }));
   }
 }
 
 urlForm.addEventListener("submit", (e) => {
   e.preventDefault();
-  runUrlInspect(urlInput.value);
+  runUrlInspection(urlInput.value);
 });
 
-document.querySelectorAll("[data-url-example]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    urlInput.value = btn.dataset.urlExample;
-    runUrlInspect(urlInput.value);
+for (const chip of document.querySelectorAll("[data-url-demo]")) {
+  chip.addEventListener("click", () => {
+    urlInput.value = chip.getAttribute("data-url-demo");
+    runUrlInspection(urlInput.value);
   });
-});
-
-// ==================== TAB 2: LIVE DOMAIN AUDIT ====================
-const domainForm = document.getElementById("domain-form");
-const domainInput = document.getElementById("domain-input");
-const domainSubmit = document.getElementById("domain-submit");
-const domainResults = document.getElementById("domain-results");
-
-function renderDomainResult(res) {
-  const isBn = currentLang === "bn";
-  const gradeTone = res.score >= 80 ? "pass" : res.score >= 55 ? "warn" : "fail";
-  const badgeCls = gradeTone === "pass" ? "badge-pass" : gradeTone === "warn" ? "badge-warn" : "badge-fail";
-
-  const spf = res.checks.spf;
-  const dmarc = res.checks.dmarc;
-  const dkim = res.checks.dkim;
-  const caa = res.checks.caa;
-  const dnssec = res.checks.dnssec;
-
-  const statusBadge = (ok, warn = false) =>
-    ok ? '<span class="badge badge-pass">PASS</span>' : warn ? '<span class="badge badge-warn">WARN</span>' : '<span class="badge badge-fail">MISSING / FAIL</span>';
-
-  const recsHtml = res.recommendations.length
-    ? res.recommendations.map((rec) =>
-        '<div class="signal-item"><div class="signal-top"><span class="signal-title">' + esc(isBn ? rec.titleBn : rec.titleEn) + '</span>' +
-        '<span class="badge badge-warn">' + esc(rec.type) + ' · ' + esc(rec.host) + '</span></div>' +
-        '<p class="signal-detail">' + esc(isBn ? rec.noteBn : rec.noteEn) + '</p>' +
-        '<div class="code-box"><span>' + esc(rec.value) + '</span><button type="button" class="copy-btn" data-copy="' + esc(rec.value) + '">' + (isBn ? "কপি" : "Copy") + '</button></div></div>'
-      ).join("")
-    : '<p class="muted">' + (isBn ? "অভিনন্দন! মূল SPF, DMARC ও CAA সুরক্ষা রেকর্ডগুলো কনফিগার করা আছে।" : "Core SPF, DMARC, and CAA protections are configured.") + '</p>';
-
-  const recSection = (label, arr) =>
-    '<div class="kv-box"><div class="kv-key">' + esc(label) + ' (' + arr.length + ')</div><div class="kv-val">' + (arr.length ? arr.map(esc).join("<br/>") : "—") + '</div></div>';
-
-  domainResults.innerHTML =
-    '<div class="verdict-card ' + gradeTone + '"><div><span class="badge ' + badgeCls + '">' + (isBn ? "লাইভ DNS অডিট" : "LIVE DNS AUDIT") + ' · ' + esc(res.provider) + '</span>' +
-    '<h3 style="margin: 8px 0 4px;">' + esc(res.domain) + '</h3><p class="muted">' + (isBn ? "যাচাইকৃত সময়:" : "Audited:") + ' ' + esc(new Date(res.checkedAt).toLocaleString()) + '</p></div>' +
-    '<div class="verdict-right">' + renderScoreGauge(res.score, gradeTone, res.grade, res.score + "/100") + '</div></div>' +
-    '<div class="grid-2"><div class="card" style="margin-bottom:0;"><div class="signal-top"><strong>SPF (Sender Policy Framework)</strong> ' + statusBadge(spf.status === "pass", spf.status === "warn") + '</div>' +
-      '<p class="muted" style="margin-top:6px;">' + (spf.present ? "<code>" + esc(spf.record) + "</code>" : (isBn ? "SPF রেকর্ড পাওয়া যায়নি" : "No SPF record found")) + '</p>' +
-      (spf.present ? '<p class="muted" style="margin-top:6px;">Policy: <strong>' + esc(spf.allMechanism || "none") + '</strong> · DNS lookups: <strong>' + spf.lookupCount + '/10</strong></p>' : "") +
-      (isBn ? spf.issuesBn : spf.issues).map((i) => '<p class="signal-detail" style="margin-top:6px; color:#F59E0B;">• ' + esc(i) + '</p>').join("") + '</div>' +
-    '<div class="card" style="margin-bottom:0;"><div class="signal-top"><strong>DMARC (_dmarc.' + esc(res.domain) + ')</strong> ' + statusBadge(dmarc.status === "pass", dmarc.status === "warn") + '</div>' +
-      '<p class="muted" style="margin-top:6px;">' + (dmarc.present ? "<code>" + esc(dmarc.record) + "</code>" : (isBn ? "DMARC রেকর্ড পাওয়া যায়নি" : "No DMARC record found")) + '</p>' +
-      (dmarc.present ? '<p class="muted" style="margin-top:6px;">Policy: <strong>p=' + esc(dmarc.policy || "missing") + '</strong> · Reporting: <strong>' + esc(dmarc.rua || "none") + '</strong></p>' : "") +
-      (isBn ? dmarc.issuesBn : dmarc.issues).map((i) => '<p class="signal-detail" style="margin-top:6px; color:#F59E0B;">• ' + esc(i) + '</p>').join("") + '</div></div>' +
-    '<div class="grid-3"><div class="card" style="margin-bottom:0;"><div class="signal-top"><strong>DKIM</strong> ' + (dkim.present ? '<span class="badge badge-pass">FOUND</span>' : '<span class="badge badge-info">NOT DETECTED</span>') + '</div>' +
-      '<p class="muted" style="margin-top:8px;">' + (dkim.present ? "Selectors: " + dkim.found.map((d) => esc(d.selector)).join(", ") : (isBn ? "সাধারণ সিলেক্টরে পাওয়া যায়নি (কাস্টম সিলেক্টর থাকতে পারে)।" : "Not found on common selectors (custom selector may still be active).")) + '</p></div>' +
-      '<div class="card" style="margin-bottom:0;"><div class="signal-top"><strong>CAA</strong> ' + statusBadge(caa.present) + '</div><p class="muted" style="margin-top:8px;">' + (caa.present ? esc(caa.records.slice(0, 2).join(" | ")) : (isBn ? "CAA রেকর্ড নেই" : "No CAA restriction configured")) + '</p></div>' +
-      '<div class="card" style="margin-bottom:0;"><div class="signal-top"><strong>DNSSEC (AD)</strong> ' + (dnssec.validated ? '<span class="badge badge-pass">VALIDATED</span>' : '<span class="badge badge-info">UNSIGNED</span>') + '</div><p class="muted" style="margin-top:8px;">' + (dnssec.validated ? (isBn ? "DNSSEC স্বাক্ষর যাচাইকৃত" : "Authenticated Data flag verified") : (isBn ? "DNSSEC সক্রিয় নেই" : "DNSSEC not enabled on resolver response")) + '</p></div></div>' +
-    '<div class="card"><h3 style="margin: 0 0 12px;">' + (isBn ? "সুপারিশকৃত DNS ফিক্স (কপি-পেস্ট রেডি)" : "Recommended Copy-Paste DNS Fixes") + '</h3><div class="signal-list">' + recsHtml + '</div></div>' +
-    '<div class="card"><h3 style="margin: 0 0 12px;">' + (isBn ? "লাইভ DNS রেকর্ডসমূহ" : "Live DNS Records") + '</h3><div class="kv-grid">' +
-      recSection("A (IPv4)", res.records.A) + recSection("AAAA (IPv6)", res.records.AAAA) + recSection("MX (Mail)", res.records.MX) + recSection("NS (Nameservers)", res.records.NS) + recSection("CAA", res.records.CAA) + '</div></div>';
 }
 
-async function runDomainAudit(domainVal) {
-  const isBn = currentLang === "bn";
-  domainSubmit.disabled = true;
-  domainResults.innerHTML = '<div class="loading-box">' + (isBn ? "Cloudflare/Google DoH থেকে লাইভ DNS রেকর্ড আনা হচ্ছে..." : "Querying live DNS-over-HTTPS records (A, AAAA, MX, NS, TXT, CAA, DMARC, DKIM)...") + '</div>';
+// QR Scanner
+const qrFileInput = document.getElementById("qr-file-input");
+const qrPayloadInput = document.getElementById("qr-payload-input");
+const qrAnalyzeBtn = document.getElementById("qr-analyze-btn");
+const qrStatus = document.getElementById("qr-status");
+
+function handleQrPayload(payload) {
   try {
-    const res = await auditDomain(domainVal);
-    lastDomainResult = res;
-    renderDomainResult(res);
+    const qrResult = analyzeQrPayload(payload);
+    if (qrResult.urlReport) {
+      urlInput.value = qrResult.payload;
+      renderUrlReport(qrResult.urlReport, null, qrResult);
+      qrStatus.textContent = "Decoded URL from QR and ran phishing inspection.";
+    } else {
+      clearNode(urlResults);
+      urlResults.appendChild(
+        el("div", { className: "result-card" }, [
+          el("div", { className: "verdict-header" }, [
+            el("div", { className: "verdict-left" }, [
+              verdictBadge(qrResult.riskLevel),
+              el("span", { className: "badge badge-info", text: "QR Type: " + qrResult.kind.toUpperCase() })
+            ])
+          ]),
+          kvGrid([["QR Payload", qrResult.payload, true]]),
+          el("ul", { className: "signal-list" }, qrResult.warnings.map((w) => el("li", { className: "signal-item sev-medium", text: w })))
+        ])
+      );
+      qrStatus.textContent = "Analyzed non-URL QR payload locally.";
+    }
   } catch (err) {
-    domainResults.innerHTML = '<div class="error-box">' + esc(err.message) + '</div>';
-  } finally {
-    domainSubmit.disabled = false;
+    qrStatus.textContent = err.message;
+  }
+}
+
+qrAnalyzeBtn.addEventListener("click", () => handleQrPayload(qrPayloadInput.value));
+
+qrFileInput.addEventListener("change", async () => {
+  const file = qrFileInput.files?.[0];
+  if (!file) return;
+  qrStatus.textContent = "Decoding QR locally...";
+  try {
+    const bitmap = await createImageBitmap(file);
+    const decoded = await decodeQrFromImageSource(bitmap);
+    if (!decoded.decoded) {
+      qrStatus.textContent = decoded.error;
+      return;
+    }
+    qrPayloadInput.value = decoded.payload;
+    handleQrPayload(decoded.payload);
+  } catch (err) {
+    qrStatus.textContent = "Could not read image: " + err.message;
+  }
+});
+
+// =========================================================================
+// TAB 2: DOMAIN & THREAT INTELLIGENCE AUDITOR
+// =========================================================================
+const domainForm = document.getElementById("domain-form");
+const domainInput = document.getElementById("domain-input");
+const domainResults = document.getElementById("domain-results");
+
+async function runDomainAudit(rawDomain) {
+  clearNode(domainResults);
+  domainResults.appendChild(el("div", { className: "loading-box", text: t(currentLang, "loadingDomain") }));
+
+  try {
+    const [dnsReport, intelReport] = await Promise.all([
+      auditDomain(rawDomain),
+      gatherDomainIntel(rawDomain)
+    ]);
+    clearNode(domainResults);
+
+    const riskVerdict = dnsReport.score >= 75 ? "low" : dnsReport.score >= 45 ? "medium" : "high";
+    const scoreClass = riskVerdict === "low" ? "score-low" : riskVerdict === "medium" ? "score-medium" : "score-high";
+    const summaryText = [
+      "SEC Inspector v2.0 — Domain & Intel Report",
+      "Domain: " + dnsReport.domain,
+      "Security Score: " + dnsReport.score + "/100 (Grade " + dnsReport.grade + ")",
+      "SPF: " + dnsReport.spf.status + " | DMARC: " + dnsReport.dmarc.status + " | DNSSEC: " + (dnsReport.dnssec.validated ? "Validated" : "Not validated"),
+      "RDAP Age: " + (intelReport.rdap.ageDays !== null ? intelReport.rdap.ageDays + " days" : "Unavailable")
+    ].join("\n");
+
+    domainResults.appendChild(
+      el("div", { className: "result-card" }, [
+        el("div", { className: "verdict-header" }, [
+          el("div", { className: "verdict-left" }, [
+            el("span", { className: "score-pill " + scoreClass, text: formatNumber(currentLang, dnsReport.score) + " / 100 (" + dnsReport.grade + ")" }),
+            verdictBadge(riskVerdict)
+          ]),
+          buildActionBar("domain-intel", dnsReport.domain, { dns: dnsReport, intel: intelReport }, summaryText)
+        ]),
+        kvGrid([
+          ["Domain", dnsReport.domain, true],
+          ["SPF", dnsReport.spf.status.toUpperCase() + (dnsReport.spf.allMechanism ? " (" + dnsReport.spf.allMechanism + ")" : ""), true],
+          ["DMARC", dnsReport.dmarc.status.toUpperCase() + (dnsReport.dmarc.policy ? " (p=" + dnsReport.dmarc.policy + ")" : ""), true],
+          ["DKIM Selectors", dnsReport.dkim.foundSelectors.length ? dnsReport.dkim.foundSelectors.join(", ") : "None of common selectors", true],
+          ["CAA Records", dnsReport.caa.present ? formatNumber(currentLang, dnsReport.caa.records.length) + " present" : "Missing", false],
+          ["DNSSEC", dnsReport.dnssec.validated ? "AD Flag Validated" : "Not Validated", false]
+        ])
+      ])
+    );
+
+    // Threat Intel Card (RDAP + CT + IP)
+    const rdap = intelReport.rdap;
+    const ct = intelReport.certificateTransparency;
+    const ipInfo = intelReport.ipIntel;
+
+    domainResults.appendChild(
+      el("div", { className: "result-card" }, [
+        el("h3", { className: "section-heading", text: "Domain Age (RDAP), Certificate Transparency & IP Intel" }),
+        kvGrid([
+          ["Registrar", rdap.available ? (rdap.registrar || "Not disclosed") : rdap.error, false],
+          ["Created Date", rdap.createdAt ? formatDate(currentLang, rdap.createdAt) : "—", false],
+          ["Domain Age", rdap.ageDays !== null ? formatNumber(currentLang, rdap.ageDays) + " days (" + rdap.ageRisk.toUpperCase() + ")" : "Unavailable", false],
+          ["CT Certificates (crt.sh)", ct.available ? formatNumber(currentLang, ct.certificateCount) + " certs" : ct.error, false],
+          ["Primary IP", ipInfo ? ipInfo.ip : (intelReport.ips.ipv4[0] || intelReport.ips.ipv6[0] || "—"), true],
+          ["IP Network / Country", ipInfo && ipInfo.available ? [ipInfo.network, ipInfo.country].filter(Boolean).join(" / ") || ipInfo.reason : (ipInfo?.error || "—"), false]
+        ])
+      ])
+    );
+
+    if (dnsReport.recommendations && dnsReport.recommendations.length > 0) {
+      domainResults.appendChild(
+        el("div", { className: "result-card" }, [
+          el("h3", { className: "section-heading", text: "Security Recommendations" }),
+          el(
+            "ul",
+            { className: "signal-list" },
+            dnsReport.recommendations.map((rec) =>
+              el("li", { className: "signal-item sev-medium", text: typeof rec === "string" ? rec : (rec.en || String(rec)) })
+            )
+          )
+        ])
+      );
+    }
+  } catch (err) {
+    clearNode(domainResults);
+    domainResults.appendChild(el("div", { className: "error-box", text: err.message }));
   }
 }
 
@@ -358,96 +440,172 @@ domainForm.addEventListener("submit", (e) => {
   runDomainAudit(domainInput.value);
 });
 
-document.querySelectorAll("[data-domain-example]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    domainInput.value = btn.dataset.domainExample;
+for (const chip of document.querySelectorAll("[data-domain-demo]")) {
+  chip.addEventListener("click", () => {
+    domainInput.value = chip.getAttribute("data-domain-demo");
     runDomainAudit(domainInput.value);
   });
+}
+
+// =========================================================================
+// TAB 3: EMAIL HEADER ANALYZER
+// =========================================================================
+const headersForm = document.getElementById("headers-form");
+const headersInput = document.getElementById("headers-input");
+const headersResults = document.getElementById("headers-results");
+
+document.getElementById("headers-sample-phish").addEventListener("click", () => {
+  headersInput.value = SAMPLE_PHISHING_HEADER;
+  runHeaderAnalysis();
+});
+document.getElementById("headers-sample-legit").addEventListener("click", () => {
+  headersInput.value = SAMPLE_LEGIT_HEADER;
+  runHeaderAnalysis();
 });
 
-// ==================== TAB 3: PASSWORD & HIBP ====================
+function runHeaderAnalysis() {
+  clearNode(headersResults);
+  try {
+    const res = analyzeEmailHeaders(headersInput.value);
+    const scoreClass = res.verdict === "high" ? "score-high" : res.verdict === "medium" ? "score-medium" : "score-low";
+    const summaryText = [
+      "SEC Inspector v2.0 — Email Header Forensics",
+      "From: " + (res.summary.from || "—"),
+      "Risk Score: " + res.score + "/100 (" + res.verdict.toUpperCase() + ")",
+      "Auth: SPF=" + res.authentication.spf + " DKIM=" + res.authentication.dkim + " DMARC=" + res.authentication.dmarc,
+      "Hops: " + res.hops.length
+    ].join("\n");
+
+    headersResults.appendChild(
+      el("div", { className: "result-card" }, [
+        el("div", { className: "verdict-header" }, [
+          el("div", { className: "verdict-left" }, [
+            el("span", { className: "score-pill " + scoreClass, text: formatNumber(currentLang, res.score) + " / 100" }),
+            verdictBadge(res.verdict)
+          ]),
+          buildActionBar("email-headers", res.summary.fromDomain || "raw-headers", res, summaryText)
+        ]),
+        kvGrid([
+          ["From", res.summary.from, true],
+          ["Reply-To", res.summary.replyTo, true],
+          ["Return-Path", res.summary.returnPath, true],
+          ["SPF / DKIM / DMARC", "SPF: " + res.authentication.spf + " | DKIM: " + res.authentication.dkim + " | DMARC: " + res.authentication.dmarc, true],
+          ["From vs Reply-To", res.alignment.replyToMatchesFrom ? "Aligned" : "MISMATCH", false],
+          ["Received Hops", formatNumber(currentLang, res.hops.length), false]
+        ])
+      ])
+    );
+
+    headersResults.appendChild(
+      el("div", { className: "result-card" }, [
+        el("h3", { className: "section-heading", text: "Spoofing & Authentication Signals" }),
+        el(
+          "ul",
+          { className: "signal-list" },
+          res.signals.map((s) =>
+            el("li", { className: "signal-item sev-" + s.severity }, [
+              el("div", { className: "signal-title", text: s.title }),
+              el("div", { className: "signal-detail", text: s.detail })
+            ])
+          )
+        )
+      ])
+    );
+
+    if (res.hops.length > 0) {
+      headersResults.appendChild(
+        el("div", { className: "result-card" }, [
+          el("h3", { className: "section-heading", text: "Chronological Received Hop Chain (" + formatNumber(currentLang, res.hops.length) + ")" }),
+          el(
+            "ul",
+            { className: "signal-list" },
+            res.hops.map((h) =>
+              el("li", { className: "signal-item sev-" + (h.usesTls ? "info" : "medium") }, [
+                el("div", {
+                  className: "signal-title",
+                  text: "Hop #" + h.hopNumber + ": " + h.from + " -> " + h.by + (h.usesTls ? " [TLS]" : " [No TLS marker]")
+                }),
+                el("div", {
+                  className: "signal-detail mono",
+                  text: "IP: " + (h.ip || "—") + " | Proto: " + h.protocol + (h.delaySeconds !== null ? " | Delay: " + h.delaySeconds + "s" : "") + (h.dateStr ? " | " + h.dateStr : "")
+                })
+              ])
+            )
+          )
+        ])
+      );
+    }
+  } catch (err) {
+    headersResults.appendChild(el("div", { className: "error-box", text: err.message }));
+  }
+}
+
+headersForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  runHeaderAnalysis();
+});
+
+// =========================================================================
+// TAB 4: PASSWORD & BREACH INSPECTOR
+// =========================================================================
 const pwdForm = document.getElementById("pwd-form");
 const pwdInput = document.getElementById("pwd-input");
-const pwdToggle = document.getElementById("pwd-toggle");
-const pwdHibp = document.getElementById("pwd-hibp-check");
-const pwdSubmit = document.getElementById("pwd-submit");
+const pwdToggleVis = document.getElementById("pwd-toggle-vis");
+const pwdBreachCheck = document.getElementById("pwd-breach-check");
 const pwdResults = document.getElementById("pwd-results");
 
-pwdToggle.addEventListener("click", () => {
-  const isHidden = pwdInput.type === "password";
-  pwdInput.type = isHidden ? "text" : "password";
-  pwdToggle.textContent = isHidden ? "Hide" : "Show";
+pwdToggleVis.addEventListener("click", () => {
+  const hidden = pwdInput.type === "password";
+  pwdInput.type = hidden ? "text" : "password";
+  pwdToggleVis.textContent = hidden ? "Hide" : "Show";
 });
 
-function renderPwdResult(res) {
-  const isBn = currentLang === "bn";
-  const tone = (res.strength === "very-strong" || res.strength === "strong") ? "pass" : res.strength === "fair" ? "warn" : "fail";
-  const badgeCls = tone === "pass" ? "badge-pass" : tone === "warn" ? "badge-warn" : "badge-fail";
-
-  const strengthLabels = {
-    compromised: isBn ? "ডেটা ব্রিচে ফাঁস হয়েছে (COMPROMISED)" : "COMPROMISED IN DATA BREACH",
-    "very-weak": isBn ? "অত্যন্ত দুর্বল (VERY WEAK)" : "VERY WEAK",
-    weak: isBn ? "দুর্বল (WEAK)" : "WEAK",
-    fair: isBn ? "মোটামুটি (FAIR)" : "FAIR",
-    strong: isBn ? "শক্তিশালী (STRONG)" : "STRONG",
-    "very-strong": isBn ? "অত্যন্ত শক্তিশালী (VERY STRONG)" : "VERY STRONG"
-  };
-
-  let breachHtml = "";
-  if (res.breach.checked) {
-    breachHtml = res.breach.pwned
-      ? '<div class="signal-item" style="border-color: var(--crimson-border);"><div class="signal-top"><span class="signal-title">' +
-        (isBn ? "ফাঁস হওয়া ডেটাবেসে " + res.breach.breachCount.toLocaleString() + " বার পাওয়া গেছে!" : "Found " + res.breach.breachCount.toLocaleString() + " times in known data breaches!") +
-        '</span><span class="badge badge-fail">PWNED</span></div><p class="signal-detail">' +
-        (isBn ? "শুধু SHA-1 প্রিফিক্স '" + res.breach.prefix + "' পাঠানো হয়েছে। এই পাসওয়ার্ডটি কোথাও ব্যবহার করবেন না।" : "Only SHA-1 prefix '" + res.breach.prefix + "' was queried via k-anonymity. Do not use this password anywhere.") + '</p></div>'
-      : '<div class="signal-item" style="border-color: var(--emerald-border);"><div class="signal-top"><span class="signal-title">' +
-        (isBn ? "পরিচিত কোনো ডেটা ব্রিচে পাওয়া যায়নি" : "Not found in Have I Been Pwned breaches") +
-        '</span><span class="badge badge-pass">CLEAN · PREFIX ' + esc(res.breach.prefix) + '</span></div><p class="signal-detail">' +
-        (isBn ? "শুধু SHA-1 হ্যাশের প্রথম ৫ অক্ষর পাঠানো হয়েছে; আসল পাসওয়ার্ড কখনো ব্রাউজার ছাড়েনি।" : "Checked privately via k-anonymity (only first 5 SHA-1 characters sent; full password never left your browser).") + '</p></div>';
-  } else if (res.breach.error) {
-    breachHtml = '<div class="error-box">HIBP check unavailable: ' + esc(res.breach.error) + '</div>';
-  }
-
-  const warningsHtml = res.warnings.length
-    ? res.warnings.map((w) => "<li>" + esc(isBn ? w.bn : w.en) + "</li>").join("")
-    : "<li>" + (isBn ? "কোনো সাধারণ দুর্বল প্যাটার্ন পাওয়া যায়নি।" : "No common weak patterns detected.") + "</li>";
-
-  pwdResults.innerHTML =
-    '<div class="verdict-card ' + tone + '"><div><span class="badge ' + badgeCls + '">' + esc(strengthLabels[res.strength] || res.strength) + '</span>' +
-      '<h3 style="margin: 8px 0 4px;">' + res.entropyBits + " bits " + (isBn ? "কার্যকর এনট্রপি" : "effective entropy") + '</h3>' +
-      '<p class="muted">' + (isBn ? "দৈর্ঘ্য: " + res.length + " অক্ষর · ইউনিক: " + res.uniqueChars + " · ক্যারেক্টার পুল: " + res.charset.poolSize : "Length: " + res.length + " chars · Unique: " + res.uniqueChars + " · Pool size: " + res.charset.poolSize) + '</p></div>' +
-      '<div class="score-pill">' + (res.breach.checked ? (res.breach.pwned ? res.breach.breachCount.toLocaleString() : "0") : "OFFLINE") + '<div class="score-sub">' + (isBn ? "ব্রিচ সংখ্যা" : "BREACH HITS") + '</div></div></div>' +
-    breachHtml +
-    '<div class="card"><h3 style="margin: 0 0 12px;">' + (isBn ? "সম্ভাব্য ক্র্যাক সময় (অফলাইন)" : "Estimated Offline Crack Time") + '</h3><div class="kv-grid">' +
-      '<div class="kv-box"><div class="kv-key">Fast Hash (GPU · 10B/sec)</div><div class="kv-val">' + esc(isBn ? res.crackTime.fastHash.bn : res.crackTime.fastHash.en) + '</div></div>' +
-      '<div class="kv-box"><div class="kv-key">Slow KDF (Argon2/bcrypt · 10K/sec)</div><div class="kv-val">' + esc(isBn ? res.crackTime.slowHash.bn : res.crackTime.slowHash.en) + '</div></div>' +
-    '</div></div>' +
-    '<div class="card"><h3 style="margin: 0 0 6px;">' + (isBn ? "বিশ্লেষণ ও পরামর্শ" : "Findings & Recommendations") + '</h3><ul class="advice-list">' + warningsHtml + '</ul></div>';
-}
-
-async function runPwdAudit(pwdVal) {
-  const isBn = currentLang === "bn";
-  pwdSubmit.disabled = true;
-  pwdResults.innerHTML = '<div class="loading-box">' + (isBn ? "পাসওয়ার্ড বিশ্লেষণ করা হচ্ছে..." : "Analyzing entropy locally and checking k-anonymity SHA-1 prefix...") + '</div>';
-  try {
-    const res = await auditPassword(pwdVal, { checkBreach: pwdHibp.checked });
-    lastPwdResult = res;
-    renderPwdResult(res);
-  } catch (err) {
-    pwdResults.innerHTML = '<div class="error-box">' + esc(err.message) + '</div>';
-  } finally {
-    pwdSubmit.disabled = false;
-  }
-}
-
-pwdForm.addEventListener("submit", (e) => {
+pwdForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  runPwdAudit(pwdInput.value);
+  clearNode(pwdResults);
+  pwdResults.appendChild(el("div", { className: "loading-box", text: t(currentLang, "loadingPwd") }));
+
+  try {
+    const res = await auditPassword(pwdInput.value, { checkBreach: pwdBreachCheck.checked });
+    clearNode(pwdResults);
+
+    const isWeakOrPwned = res.breach?.pwned || res.strength === "compromised" || res.strength === "very-weak" || res.strength === "weak";
+    const verdict = isWeakOrPwned ? "high" : res.strength === "fair" ? "medium" : "low";
+    const scoreClass = verdict === "high" ? "score-high" : verdict === "medium" ? "score-medium" : "score-low";
+    const safeExport = { length: res.length, uniqueChars: res.uniqueChars, entropyBits: res.entropyBits, strength: res.strength, crackTime: res.crackTime, warnings: res.warnings, breach: res.breach }; // Never export raw password!
+
+    pwdResults.appendChild(
+      el("div", { className: "result-card" }, [
+        el("div", { className: "verdict-header" }, [
+          el("div", { className: "verdict-left" }, [
+            el("span", { className: "score-pill " + scoreClass, text: formatNumber(currentLang, res.entropyBits) + " bits" }),
+            verdictBadge(verdict)
+          ]),
+          buildActionBar("password-audit", "[REDACTED]", safeExport, "SEC Inspector Password Audit: " + res.strength + " (" + res.entropyBits + " bits)")
+        ]),
+        kvGrid([
+          ["Strength", res.strength.toUpperCase(), false],
+          ["Length / Unique", formatNumber(currentLang, res.length) + " / " + formatNumber(currentLang, res.uniqueChars), false],
+          ["Fast Hash Crack Est.", res.crackTime.fastHash, true],
+          ["Slow KDF Crack Est.", res.crackTime.slowHash, true],
+          ["HIBP k-Anonymity", res.breach?.checked ? (res.breach.pwned ? "PWNED (" + formatNumber(currentLang, res.breach.breachCount) + " exposures)" : "Not found in HIBP") : (res.breach?.error || "Skipped"), false]
+        ])
+      ])
+    );
+
+    if (res.warnings && res.warnings.length > 0) {
+      pwdResults.appendChild(
+        el("div", { className: "result-card" }, [
+          el("h3", { className: "section-heading", text: "Password Warnings" }),
+          el("ul", { className: "signal-list" }, res.warnings.map((w) => el("li", { className: "signal-item sev-medium", text: w })))
+        ])
+      );
+    }
+  } catch (err) {
+    clearNode(pwdResults);
+    pwdResults.appendChild(el("div", { className: "error-box", text: err.message }));
+  }
 });
 
-document.querySelectorAll("[data-pwd-example]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    pwdInput.value = btn.dataset.pwdExample;
-    runPwdAudit(pwdInput.value);
-  });
-});
+// Initialize UI
+applyLanguage(currentLang);
